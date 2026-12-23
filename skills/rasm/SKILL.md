@@ -98,6 +98,8 @@ A namespaced object with no namespace gets the instance's, or the
 `spec.destination.namespace` set in `application`. An object whose
 kind's scope is unknown stays under `_cluster_scoped` with a warning; vendor
 its CRD or set `metadata.namespace`. Stale files are pruned on a full render.
+The objects they described stay on the cluster: Applications have `prune: false`
+unless `application: spec: syncPolicy: automated: prune: true` is set.
 
 ## Investigating
 

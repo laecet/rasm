@@ -1,0 +1,43 @@
+# Run by semantic-release's prepare step (see .releaserc.cjs) with the tag it is
+# about to push. GoReleaser only builds, archives and checksums; the version,
+# the notes and the GitHub release are semantic-release's.
+version: 2
+project_name: rasm
+
+builds:
+  - id: rasm
+    main: ./cmd/rasm
+    binary: rasm
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: darwin
+        goarch: amd64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .ShortCommit }}
+      - -X main.date={{ .CommitDate }}
+
+archives:
+  - id: rasm
+    ids: [rasm]
+    formats: [tar.gz]
+    # No version in the name, so an install script can address
+    # releases/download/v<version>/rasm_<os>_<arch>.tar.gz.
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true
+
+release:
+  disable: true # @semantic-release/github creates it, once the tag is pushed

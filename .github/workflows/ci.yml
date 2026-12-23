@@ -1,0 +1,95 @@
+name: CI
+
+# Runs on GitHub. The source of truth is Entire, which runs no CI, so the test
+# job is a second check of what AGENTS.md asks to run locally. A push of main
+# that passes it is released.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A push of main waits for the one before it: a release is never cancelled
+# halfway.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          install-only: true
+          version: "~> v2"
+      - run: goreleaser check
+      # Cross-compiles every target without publishing anything.
+      - run: goreleaser build --snapshot --clean
+
+  # semantic-release picks the version, tags it and publishes the binaries
+  # (.releaserc.cjs). Not in forks.
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.repository == 'laecet/rasm'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # push the tag, create the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version comes from every commit since the last tag
+          persist-credentials: false # semantic-release pushes with GITHUB_TOKEN
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          install-only: true
+          version: "~> v2"
+      - run: npm ci
+      - run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # Points the Homebrew tap at the latest release. A job of its own, so that it
+  # can be re-run alone; it changes nothing when the tap is up to date.
+  homebrew:
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: laecet/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }} # a deploy key of the tap
+          path: tap
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          gh release download "$tag" --pattern checksums.txt --dir "$RUNNER_TEMP"
+          mkdir -p tap/Formula
+          scripts/homebrew-formula.sh "$tag" "$RUNNER_TEMP/checksums.txt" >tap/Formula/rasm.rb
+          cd tap
+          git add Formula/rasm.rb
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "rasm $tag"
+          git push

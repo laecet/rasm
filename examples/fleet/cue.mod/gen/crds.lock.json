@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "schemas": {
+    "cilium.io/ciliumclusterwidenetworkpolicy/v2": {
+      "source": "https://raw.githubusercontent.com/cilium/cilium/v1.20.1/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumclusterwidenetworkpolicies.yaml",
+      "sourceVersion": "v1.20.1",
+      "kinds": [
+        "CiliumClusterwideNetworkPolicy"
+      ],
+      "group": "cilium.io",
+      "scope": "Cluster",
+      "sha256": "8063493c731f8fb53414936e2be8ac3ff064680891035f1ac4bf28d5c58efa35",
+      "generator": "rasm (timoni importer v0.35.0)",
+      "vendoredAt": "2026-12-02"
+    }
+  }
+}

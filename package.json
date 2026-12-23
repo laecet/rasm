@@ -1,0 +1,14 @@
+{
+  "name": "rasm-release",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Release tooling for rasm: semantic-release drives the version, GoReleaser builds the binaries, and both run in GitHub Actions.",
+  "devDependencies": {
+    "@semantic-release/exec": "^7.1.0",
+    "conventional-changelog-conventionalcommits": "^9.1.0",
+    "semantic-release": "^25.0.9"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  }
+}

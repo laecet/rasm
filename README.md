@@ -2,6 +2,9 @@
 
 Renders a fleet of Kubernetes clusters from CUE to committed YAML.
 
+**Documentation: [rasm.sh](https://rasm.sh)**, with a
+[quickstart](https://rasm.sh/docs/getting-started/quickstart).
+
 You declare clusters, components, and the waves that order them. `rasm render`
 evaluates the CUE, renders each component's Helm charts, Kustomize builds and
 CUE-authored resources, and writes the result under `deploy/` for Argo CD to
@@ -674,6 +677,33 @@ generated one, like a component's `application`:
 clusters: [_]: application: spec: syncPolicy: retry: limit: 10
 ```
 
+### 🚦 What Argo CD does with it
+
+The generated Applications assume a few things. Change any of them through
+`application` on a component or a cluster.
+
+- **One Argo CD per cluster.** Every Application targets `in-cluster`, the
+  cluster Argo CD itself runs on.
+- **Nothing is deleted from the cluster.** Applications sync automatically,
+  but with `prune: false`: remove an object from CUE and its file goes, while
+  the object keeps running until you delete it.
+- **Waves don't wait for each other.** Argo CD starts them in order, but by
+  default it doesn't check the health of the Applications in one before it
+  starts the next. [Make waves wait](https://rasm.sh/docs/concepts/output#make-waves-wait)
+  has the setting that changes this.
+- **Namespaces are created on sync**, by the `CreateNamespace=true` option.
+  With another GitOps tool, declare them yourself.
+
+To let Argo CD delete what you remove from a component, turn pruning on for
+the whole fleet:
+
+```cue
+#Component: application: spec: syncPolicy: automated: prune: true
+```
+
+This covers the objects inside an instance. When you remove a whole instance,
+its Application stays in Argo CD. Delete it there.
+
 ### 🗂️ One file per resource
 
 Every rendered object gets its own file, so changing one resource produces a
@@ -732,8 +762,9 @@ render did not write, and the directories that leaves empty. Dropping a
 resource from CUE removes its file; dropping an instance removes its directory
 and its Application. Each removal is announced and counted under `changed`.
 
-This matters: the Application syncs its directory with `recurse: true`, so an
-orphan file is a resource Argo CD keeps applying. The limits:
+An orphan file would be a resource Argo CD keeps applying. The object itself
+stays on the cluster unless [pruning is on](#-what-argo-cd-does-with-it). The
+limits:
 
 - Nothing is deleted unless the whole render succeeded.
 - Only the clusters rendered this run are pruned; `--cluster X` never touches
@@ -748,9 +779,9 @@ orphan file is a resource Argo CD keeps applying. The limits:
 
 ## 🔀 Contributing
 
-The source lives on Entire at `/et/delirium/rasm`; `github.com/laecet/rasm`
-is a mirror, where CI repeats the Go checks and makes the releases. Before a
-change is done, `gofmt`, `go vet` and `go test` must pass and the examples must
+Report a problem or suggest an idea in an
+[issue](https://github.com/laecet/rasm/issues), and send changes as a pull
+request; CI runs the Go checks on each one. Before a change is done, `gofmt`, `go vet` and `go test` must pass and the examples must
 re-render without changes: [AGENTS.md](AGENTS.md) lists the commands and
 conventions. Commits follow Conventional Commits, and every push of `main` to
 GitHub is a release ([Releasing](#releasing)).

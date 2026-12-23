@@ -781,7 +781,13 @@ limits:
 
 Report a problem or suggest an idea in an
 [issue](https://github.com/laecet/rasm/issues), and send changes as a pull
-request; CI runs the Go checks on each one. Before a change is done, `gofmt`, `go vet` and `go test` must pass and the examples must
-re-render without changes: [AGENTS.md](AGENTS.md) lists the commands and
-conventions. Commits follow Conventional Commits, and every push of `main` to
-GitHub is a release ([Releasing](#releasing)).
+request; CI runs the Go checks on each one. Before a change is done, `gofmt`,
+`go vet` and `go test` must pass and the examples must re-render without
+changes: [AGENTS.md](AGENTS.md) lists the commands and conventions. Commits
+follow Conventional Commits, and every push of `main` to GitHub is a release ([Releasing](#releasing)).
+
+## 🙏 Thanks
+
+rasm is heavily inspired by [Holos](https://github.com/holos-run/holos).
+Thank you to its authors and contributors for their work and for sharing it as
+open source.

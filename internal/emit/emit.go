@@ -266,6 +266,9 @@ func segment(s string, lower bool) string {
 	return b.String()
 }
 
+// ClusterScoped is the directory of the objects without a namespace.
+const ClusterScoped = "_cluster_scoped"
+
 // ResourcePath locates one document within its component directory:
 //
 //	<namespace|_cluster_scoped>/<name>/<Kind>[.<group>].yaml
@@ -277,7 +280,7 @@ func segment(s string, lower bool) string {
 // ClusterProviderConfig/default objects differ only by group
 // (aws.m.upbound.io and kubernetes.m.crossplane.io).
 func ResourcePath(d Doc) string {
-	scope := "_cluster_scoped"
+	scope := ClusterScoped
 	if d.Namespace != "" {
 		scope = safeSegment(d.Namespace)
 	}

@@ -68,7 +68,10 @@ func Stale(outRoot, clusterPath string, written map[string]bool) ([]string, erro
 			continue
 		}
 		rel := filepath.Join("deploy", clusterPath, d.Name())
-		if !written[filepath.Clean(rel)] && isRootApplication(filepath.Join(outRoot, rel), clusterPath) {
+		if written[filepath.Clean(rel)] {
+			continue
+		}
+		if b, err := os.ReadFile(filepath.Join(outRoot, rel)); err == nil && IsRootApplication(b, clusterPath) {
 			stale = append(stale, filepath.ToSlash(rel))
 		}
 	}
@@ -76,14 +79,10 @@ func Stale(outRoot, clusterPath string, written map[string]bool) ([]string, erro
 	return stale, nil
 }
 
-// isRootApplication reports whether the file at p is what RootApplication
-// writes for the cluster at clusterPath: an Argo CD Application over its
+// IsRootApplication reports whether manifest is what RootApplication writes
+// for the cluster at clusterPath: an Argo CD Application over its
 // applications/ directory. Another tool's *.gen.yaml beside it is not.
-func isRootApplication(p, clusterPath string) bool {
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return false
-	}
+func IsRootApplication(manifest []byte, clusterPath string) bool {
 	var app struct {
 		Kind string `json:"kind"`
 		Spec struct {
@@ -92,7 +91,7 @@ func isRootApplication(p, clusterPath string) bool {
 			} `json:"source"`
 		} `json:"spec"`
 	}
-	if yaml.Unmarshal(b, &app) != nil {
+	if yaml.Unmarshal(manifest, &app) != nil {
 		return false
 	}
 	return app.Kind == "Application" && app.Spec.Source.Path == filepath.ToSlash(filepath.Join("deploy", clusterPath, "applications"))

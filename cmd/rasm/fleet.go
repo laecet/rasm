@@ -69,6 +69,12 @@ func (o *fleetOptions) selectors() ([]model.Selector, error) {
 	return sels, nil
 }
 
+// nothingMatches is load's error for a selection that keeps no instance; the
+// fleet comes with it.
+type nothingMatches string
+
+func (n nothingMatches) Error() string { return "nothing matches " + string(n) }
+
 // load evaluates the fleet, reporting progress to rep, and returns it with
 // the instances the selection flags keep.
 func (o *fleetOptions) load(rep *ui.Reporter) (*model.Fleet, []model.Instance, error) {
@@ -115,7 +121,7 @@ func (o *fleetOptions) load(rep *ui.Reporter) (*model.Fleet, []model.Instance, e
 		}
 		insts = keep
 		if len(insts) == 0 {
-			return nil, nil, fmt.Errorf("nothing matches %s", o.describe())
+			return f, nil, nothingMatches(o.describe())
 		}
 	}
 	return f, insts, nil

@@ -18,6 +18,7 @@ behavior.
 | `internal/schema/` | Checking rendered objects; `kubernetes.json.gz` is written by `scripts/kubeschemas` from pinned Kubernetes releases |
 | `internal/render/` | Helm, kustomize, chart fetching, the canonical kustomize pass |
 | `internal/emit/` | Splitting output into one file per object, paths, namespaces, pruning |
+| `internal/impact/` | Comparing two deploy trees for `rasm impact` |
 | `internal/crd/` | CRD vendoring and `crds.lock.json`; `importer/` is vendored from timoni (Apache 2.0, keep its header) |
 | `internal/cache/` | On-disk render and evaluation caches |
 | `internal/ui/` | Live view, prompts, summary; colors live only in `theme.go` |

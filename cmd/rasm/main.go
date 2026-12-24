@@ -120,6 +120,7 @@ and how to run.`,
   rasm render                       # the whole fleet, from the module root
   rasm render --cluster prod-1      # one cluster
   rasm render --check --diff        # CI: is deploy/ up to date?
+  rasm impact --from main           # what this branch changes, on which clusters
   rasm watch                        # re-render as the CUE changes
   rasm show --cluster prod-1 --instance argocd   # manifests to stdout
   rasm list --json                  # clusters and instances
@@ -141,6 +142,7 @@ and how to run.`,
 	c.Flags().Bool("skill", false, "print the agent skill (SKILL.md) for this release")
 	c.AddCommand(initCmd())
 	c.AddCommand(renderCmd())
+	c.AddCommand(impactCmd())
 	c.AddCommand(watchCmd())
 	c.AddCommand(showCmd())
 	c.AddCommand(listCmd())

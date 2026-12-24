@@ -220,6 +220,50 @@ and an error in `Resources`, which the fleet's author wrote. The switch is
 `checkOutput` on the component rather than a flag, so that a render means the
 same on every machine. Messages never quote a value, which may be a Secret's.
 
+### What a change does
+
+`rasm impact` compares two deploy trees object by object, not two versions of
+the CUE: what a shared default or a chart bump reaches is only known once
+rendered.
+
+- **The old side is the committed `deploy/`**, read from git. Rendering the old
+  CUE would need its charts, and would say what it renders to today rather than
+  what was reviewed. So `deploy/` must be current on the branch compared with,
+  which `render --check` in CI ensures.
+- **It is read at the merge base**: what `main` gained since is not the
+  branch's doing. The base is the latest one among the local branch, its
+  upstream and `origin`'s, since a local `main` is often behind; while a merge
+  is being resolved, `MERGE_HEAD` counts as part of the branch.
+- **A git hook's `GIT_DIR` is dropped** when any command starts: it would make
+  the fleet's directory the top of the repository here, and have a chart
+  downloaded from git checked out over that repository. A `GIT_DIR` set along
+  with `GIT_WORK_TREE` is the user's choice, and is kept for reading `deploy/`.
+- **Objects match by path**, which holds their kind, namespace and name. An
+  Application's path does not hold its name, so one with another name is an
+  object removed and one added, as it is for Argo CD. List items match by the
+  first field that names each once (`name`, `key`, `mountPath`...), so a
+  container added in front does not change the others; without one, equal items
+  match wherever they are.
+- **A tree whose cluster is not in the fleet** is reported as
+  `deploy/<path>`. Rendering leaves it in place, so nothing in it counts as
+  removed until it is deleted. A cluster moved to another path is therefore
+  added there, and removed from the old path once that is deleted.
+  `--cluster` and `--select` cannot match such a tree, and warn instead.
+- **An instance gone from every cluster** is filed under its own name: nothing
+  says which component it was.
+- **Different edits never read as one.** A value left out, because it is long or
+  a Secret's, still counts by its digest, which is never printed.
+- **Chart versions come from the `helm.sh/chart` label.** A chart that does not
+  set it still shows its objects' changes, without the line for the version.
+- **What only repeats another change is left out**: the version labels of a
+  bumped chart, `checksum/` annotations where the restart is reported, the
+  generator stamp on CRDs, and the `kustomization.yaml` that lists an instance's
+  files. An object whose name ends in a hash of its contents is one object
+  replaced, not one removed and one added; storage never is, since another
+  volume is other data.
+- **It states facts.** The order is by risk, but nothing is called safe: that
+  depends on what was asked for, which rasm does not know.
+
 ### One kind of component
 
 A component is one open `#Component` that may mix charts, kustomizations and

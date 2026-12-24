@@ -17,7 +17,8 @@ import (
 // bytes for the diff, and how long each instance took. Safe for concurrent
 // use.
 type changes struct {
-	check bool // compare only; write nothing
+	check  bool // compare only; write nothing
+	memory bool // neither write nor compare; keep every file in content
 
 	mu       sync.Mutex
 	written  map[string]bool // every path owned by this run; what Prune keeps
@@ -43,6 +44,12 @@ func newChanges(check bool) *changes {
 // recording the path and what changed.
 func (c *changes) write(out, rel string, body []byte) error {
 	rel = filepath.Clean(rel)
+	if c.memory {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.content[filepath.ToSlash(rel)] = pair{nil, body}
+		return nil
+	}
 	var (
 		ch  emit.Change
 		old []byte

@@ -158,6 +158,7 @@ pruned. A cluster with a failing instance keeps its stale files.
 | command | what it does |
 |---|---|
 | `rasm init [module]` | starts a fleet in the current directory: one cluster, one component, ready to render |
+| `rasm impact` | what the current branch changes in the fleet, on which clusters, riskiest first ([Reviewing a change](#-reviewing-a-change)) |
 | `rasm watch` | renders, then renders again whenever a source file under the module changes; takes every `render` flag but `--json`, and `--diff` makes it a live preview |
 | `rasm show --cluster X --instance Y` | prints the rendered manifests to stdout as one YAML stream, writing nothing; `--values` prints what the instance evaluated to instead; with no selection, on a terminal, it asks which instance |
 | `rasm list` | every cluster with its deploy path and selectable fields, and its instances in wave order with component, namespace and CUE package; `--json` for scripts |
@@ -168,7 +169,7 @@ pruned. A cluster with a failing instance keeps its stale files.
 | `rasm cache path\|prune\|clear` | the on-disk caches |
 | `rasm version` | the build |
 
-`show`, `list` and `explain` take the same `--cluster`, `--instance` and
+`impact`, `show`, `list` and `explain` take the same `--cluster`, `--instance` and
 `--select` flags as `render`. `show` requires one of them.
 
 ### 🤖 Coding agents
@@ -232,6 +233,53 @@ the CI job asserting that `deploy/` is up to date with the CUE:
 ```
 rasm render --check --diff
 ```
+
+### 🔎 Reviewing a change
+
+One edited line can change every cluster. `rasm impact` renders the fleet in
+memory, compares it with the `deploy/` committed where the branch left `main`,
+and reports each change once, with the instances it applies to:
+
+```
+podinfo  4 instances on 3 clusters (1 prod, 2 dev)
+  aws-eu-dev/podinfo, aws-eu-dev/podinfo-canary, aws-eu-prod/podinfo, gcp-eu-dev/podinfo
+
+  chart     podinfo  6.7.1 → 7.1.0 (major)  [all 4]
+  replicas  Deployment podinfo  1 → 3  [aws-eu-dev/podinfo, aws-eu-prod/podinfo, gcp-eu-dev/podinfo]
+  image     Deployment podinfo  ghcr.io/stefanprodan/podinfo:6.7.1 → 7.1.0  [all 4]
+  restarts  Deployment podinfo  [all 4]
+  also      Service podinfo  [all 4]
+              ports[grpc].appProtocol: + kubernetes.io/h2c
+              ports[http].appProtocol: + http
+
+4 instances changed · nothing removed · compared with main (5cf7c0928)
+```
+
+Removed objects come first, then CRDs, storage and permissions, chart
+versions, replicas, images and restarts. A removed object leaves `deploy/`;
+Argo CD deletes it from the cluster only where pruning is on. The values of a
+Secret are never shown, nor its annotations, also when another object wraps it.
+
+`--from` names another branch, tag or commit (`--from HEAD` for what is not
+committed yet). If the branch has an upstream, or a copy on `origin`, the most
+recent of them counts, so a local `main` that is behind does no harm. In CI,
+check out the full history, so that git knows where the branch started.
+
+`--json` prints every change with its `category`, `change`, `component`,
+`kind`, `name`, `field`, `from`, `to` and `targets`, and:
+
+| field | meaning |
+|---|---|
+| `all` | instead of `targets`: every instance listed for the component under `components` |
+| `namespace` | the object's, when it is not its instance's own |
+| `omitted` | why there is no `from` and `to`: `secret`, or `long` for a value over 200 bytes |
+| `holds` | access settings inside the value, such as `hostPath` or `privileged` |
+| `bump` | for a chart: `major` or `downgrade` |
+| `<instance>`, `<cluster>` in `name` | each target's own name, when only that differs |
+| `<hash>` in `name` | the hash of its contents that an object's name ends in |
+
+A cluster's root Application and its groups' come under the component `""`, and
+are not counted as instances.
 
 ## ⚡ Caching
 

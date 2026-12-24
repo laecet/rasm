@@ -29,7 +29,14 @@ In an empty directory, `rasm init` writes a small fleet to start from.
 5. Before finishing, run `rasm render --check --diff` for the whole fleet.
    It writes nothing and exits 1 if `deploy/` is out of date. If the change
    touched charts, kustomizations or CRDs, also run `rasm vendor crds --check`.
-6. Commit the CUE and the regenerated `deploy/` (and `cue.mod/gen/`) together.
+6. Run `rasm impact` and compare it with what was asked: every change it lists
+   must be intended, on exactly those clusters. A default changed in a
+   component reaches every cluster; to change one, set its wave `parameters` or
+   test a field of `cluster`. Tell the user about removed objects, CRD, storage
+   or access changes, and major chart versions, and put the output in the pull
+   request. `--from <branch>` if the main branch is not `main`; `--json` to
+   parse it.
+7. Commit the CUE and the regenerated `deploy/` (and `cue.mod/gen/`) together.
 
 Use `--no-progress` when output is not a terminal; it is automatic when
 stderr is piped.
@@ -117,6 +124,9 @@ unless `application: spec: syncPolicy: automated: prune: true` is set.
 
 - `rasm list` (or `--json`): clusters, their selectable fields, and instances
   in wave order.
+- `rasm impact`: what the branch changes against `main`, by component, riskiest
+  first; `--from HEAD` for what is not committed yet. In `--json`, a change
+  with `all` applies to every target its component has under `components`.
 - `rasm show --cluster X --instance Y`: rendered manifests to stdout, nothing
   written; `--values` prints what the instance evaluated to.
 - `rasm explain deploy/<...>.yaml`: which cluster, instance, CUE package and

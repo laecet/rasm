@@ -84,6 +84,8 @@ type Fleet struct {
 	// ModuleRoot is the root of the CUE module the fleet was loaded from.
 	ModuleRoot string
 	Instances  []Instance
+	// Clusters are those with instances, whatever Options.Only keeps.
+	Clusters []Cluster
 
 	// How each instance's evaluation was obtained.
 	Evaluated, Cached int
@@ -167,6 +169,11 @@ func (f *Fleet) expand(o Options) error {
 	plans, dirs, err := f.plan()
 	if err != nil {
 		return err
+	}
+	for _, pl := range plans {
+		if len(pl.entries) > 0 {
+			f.Clusters = append(f.Clusters, pl.cl)
+		}
 	}
 	tasks, err := f.tasks(o, plans, dirs)
 	if err != nil {

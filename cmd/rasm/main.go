@@ -23,6 +23,7 @@ import (
 )
 
 func main() {
+	forgetGitRepository()
 	cache.SetBuild(version, commit)
 	// The scratch directory goes however the process ends. A live view
 	// handles Ctrl+C itself; a signal ends it or a prompt first (docs/design.md).

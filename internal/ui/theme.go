@@ -2,10 +2,13 @@ package ui
 
 import (
 	"image/color"
+	"io"
+	"os"
 
 	"charm.land/fang/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 )
 
 // The palette: Tron's red on the grid, softened to rest the eye. Amber stays
@@ -71,3 +74,7 @@ var promptTheme = huh.ThemeFunc(func(isDark bool) *huh.Styles {
 	t.Group.Title = f.Title
 	return t
 })
+
+// Output is w for styled text: without colors when it is not a terminal or
+// NO_COLOR is set.
+func Output(w io.Writer) io.Writer { return colorprofile.NewWriter(w, os.Environ()) }

@@ -125,10 +125,19 @@ func errorReports(err error) []errorReport {
 		base.Message = err.Error()
 		return []errorReport{base}
 	}
+	var fe *model.FieldError
+	explained := errors.As(err, &fe)
+	seen := false
 	var out []errorReport
 	for _, one := range cueerrors.Errors(ce) {
 		e := base
 		e.Message, e.Path = one.Error(), strings.Join(one.Path(), ".")
+		if explained && e.Path == fe.Path {
+			if seen {
+				continue
+			}
+			seen, e.Message = true, fe.Error()
+		}
 		for _, p := range cueerrors.Positions(one) {
 			if file, own := ownFile(p.Filename()); own {
 				e.File, e.Line, e.Column = file, p.Line(), p.Column()

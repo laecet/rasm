@@ -115,7 +115,7 @@ func (f *Fleet) evaluateAll(o Options, plans []clusterPlan, dirs []string, tasks
 				pl := plans[t.plan]
 				inst, err := ev.evaluate(pl.key, pl.cl, t.entry)
 				if err != nil {
-					fail(&InstanceError{Cluster: pl.cl.Name, Instance: pl.entries[t.entry].Instance, Err: err})
+					fail(&InstanceError{Cluster: pl.cl.Name, Instance: pl.entries[t.entry].Instance, Err: explain(err)})
 					continue
 				}
 				if t.key != "" {

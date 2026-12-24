@@ -131,6 +131,10 @@ func (f *Fleet) plan() ([]clusterPlan, []string, error) {
 		if err != nil {
 			return nil, nil, err
 		}
+		// #Cluster is open, so CUE lets this through.
+		if cv.LookupPath(cue.ParsePath("manifestLayout")).Exists() {
+			return nil, nil, fmt.Errorf("cluster %q: `manifestLayout` is not a setting; rasm always writes one file per object, so remove it", cl.Name)
+		}
 		if err := validateApplications(cl); err != nil {
 			return nil, nil, err
 		}

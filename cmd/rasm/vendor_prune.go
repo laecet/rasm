@@ -55,7 +55,7 @@ usage is always the whole fleet's.`,
 				return err
 			}
 			st := ui.NewStyles()
-			out := cmd.OutOrStdout()
+			out := ui.Output(cmd.OutOrStdout())
 			if len(prune) == 0 {
 				fmt.Fprintln(out, st.Dim.Render("nothing to prune: every vendored schema is used or shipped by a chart"))
 				return nil

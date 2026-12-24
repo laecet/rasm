@@ -113,7 +113,7 @@ func (ev *evaluator) loadPackages(rels []string) (map[string]*pkg, error) {
 		}
 		v := ev.ctx.BuildInstance(bi)
 		if err := v.Err(); err != nil {
-			return nil, err
+			return nil, explain(err)
 		}
 		reg, err := registeredKinds(v)
 		if err != nil {

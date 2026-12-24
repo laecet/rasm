@@ -39,7 +39,7 @@ Argo CD Applications point there too. Without a remote the fleet starts with
 			if err != nil {
 				return err
 			}
-			st, out := ui.NewStyles(), cmd.OutOrStdout()
+			st, out := ui.NewStyles(), ui.Output(cmd.OutOrStdout())
 			for _, f := range files {
 				fmt.Fprintln(out, st.OK.Render("+"), f)
 			}

@@ -3,12 +3,15 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 // checkFleet is a fleet of one component, body, whose local chart renders a
@@ -251,5 +254,40 @@ func TestCachedChecksStillReportTheirProblems(t *testing.T) {
 	}
 	if len(first.Warnings) != 2 || !reflect.DeepEqual(first.Warnings, second.Warnings) {
 		t.Errorf("first %+v\nsecond %+v", first.Warnings, second.Warnings)
+	}
+}
+
+// A renamed or removed setting says what to write instead, once, in JSON too.
+func TestUnknownSettingsAreExplained(t *testing.T) {
+	for body, want := range map[string]string{
+		`resources: []`:            "`uncheckedResources`",
+		`manifestLayout: "single"`: "one file per object",
+		`checkOutput: "eror"`:      `must be "warn", "error" or "off"`,
+	} {
+		res, err := jsonRender(t, checkFleet(t, onArgo, body))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v", body, err)
+		}
+		if len(res.Errors) != 1 || !strings.Contains(res.Errors[0].Message, want) {
+			t.Errorf("%s: reported %+v", body, res.Errors)
+		}
+	}
+	err := runRender(checkFleet(t, onArgo+`, manifestLayout: "single"`, `charts: [{name: "bad", path: "chart"}]`))
+	if err == nil || !strings.Contains(err.Error(), "`manifestLayout`") {
+		t.Errorf("cluster manifestLayout: %v", err)
+	}
+	c := root()
+	c.SetArgs([]string{"vendor", "crd", "-f", "x.yaml"})
+	if err := c.Execute(); err == nil || !strings.Contains(err.Error(), "rasm vendor crds -f") {
+		t.Errorf("vendor crd: %v", err)
+	}
+}
+
+// Text written to a pipe or a file carries no color codes.
+func TestStyledTextIsPlainWhenPiped(t *testing.T) {
+	var b strings.Builder
+	fmt.Fprint(ui.Output(&b), ui.NewStyles().OK.Render("wrote"))
+	if b.String() != "wrote" {
+		t.Errorf("got %q", b.String())
 	}
 }

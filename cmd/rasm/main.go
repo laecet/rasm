@@ -17,9 +17,9 @@ import (
 	"charm.land/fang/v2"
 	"github.com/spf13/cobra"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/ui"
-	"github.com/laecet/rasm/skills"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/ui"
+	"github.com/laecet/rasm/v2/skills"
 )
 
 func main() {
@@ -113,16 +113,17 @@ func root() *cobra.Command {
 
 Run it from the root of a CUE module that declares ` + "`clusters`" + ` and
 ` + "`components`" + `; each cluster's components land under ./deploy/ for Argo CD to
-sync. Everything it needs is declared in CUE, so the ordinary path takes no
-flags.`,
-		Example: `  rasm render                       # the whole fleet, from the module root
+sync. What the output contains is declared in CUE; flags choose what to render
+and how to run.`,
+		Example: `  rasm init                         # start a fleet here
+  rasm render                       # the whole fleet, from the module root
   rasm render --cluster prod-1      # one cluster
   rasm render --check --diff        # CI: is deploy/ up to date?
   rasm watch                        # re-render as the CUE changes
   rasm show --cluster prod-1 --instance argocd   # manifests to stdout
   rasm list --json                  # clusters and instances
   rasm explain deploy/.../Deployment.apps.yaml   # where a file comes from
-  rasm vendor crd -f <crd.yaml|url> # make a CRD's kind declarable under Resources`,
+  rasm vendor crds                  # make the charts' kinds declarable under Resources`,
 		// main prints the error once; a usage dump after a CUE error buries it.
 		SilenceUsage:               true,
 		SilenceErrors:              true,
@@ -137,6 +138,7 @@ flags.`,
 		},
 	}
 	c.Flags().Bool("skill", false, "print the agent skill (SKILL.md) for this release")
+	c.AddCommand(initCmd())
 	c.AddCommand(renderCmd())
 	c.AddCommand(watchCmd())
 	c.AddCommand(showCmd())

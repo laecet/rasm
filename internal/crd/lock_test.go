@@ -14,11 +14,11 @@ func TestGoneDropsWhatASourceStoppedShipping(t *testing.T) {
 		"a.io/widget/v1":  {Source: chart, Fleet: true},
 		"a.io/gadget/v1":  {Source: chart, Fleet: true},
 		"a.io/old/v1":     {Source: oldChart, Fleet: true},
-		"a.io/legacy/v1":  {Source: chart}, // written by a rasm that set no mark
+		"a.io/legacy/v1":  {Source: chart}, // no mark
 		"b.io/thing/v1":   {Source: list, Fleet: true},
 		"b.io/dropped/v1": {Source: list, Fleet: true},
 		"g.io/listed/v1":  {Source: removed, Fleet: true}, // its URL left the crds list
-		"c.io/manual/v1":  {Source: byHand},               // rasm vendor crd
+		"c.io/manual/v1":  {Source: byHand},               // rasm vendor crds -f
 		"k.io/kustom/v1":  {Source: "kustomization https://k.io/base?ref=v1"},
 	}}
 	generated := map[string]bool{"a.io/widget/v1": true, "b.io/thing/v1": true}

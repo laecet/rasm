@@ -11,7 +11,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"github.com/laecet/rasm/internal/safepath"
+	"github.com/laecet/rasm/v2/internal/safepath"
 )
 
 type Cluster struct {
@@ -23,7 +23,9 @@ type Cluster struct {
 
 	KubernetesVersion string   `json:"kubernetesVersion"`
 	APIVersions       []string `json:"apiVersions"`
-	ManifestLayout    string   `json:"manifestLayout"`
+	// Applications is false when rasm writes no Argo CD Applications for the
+	// cluster; nil means it does.
+	Applications *bool `json:"applications,omitempty"`
 
 	// Overrides for the root Application; nil when the cluster declares
 	// none, in which case no root Application is written.
@@ -40,6 +42,10 @@ type Cluster struct {
 func (c Cluster) HasRootApplication() bool {
 	return len(c.Application) > 0 && string(c.Application) != "null"
 }
+
+// WritesApplications reports whether rasm writes Argo CD Applications for the
+// cluster.
+func (c Cluster) WritesApplications() bool { return c.Applications == nil || *c.Applications }
 
 // RootApplicationName is the name of the cluster's root Application: the
 // cluster's, unless its `application` overrides metadata.name.
@@ -93,9 +99,12 @@ func validateKubernetesVersion(name, v string) error {
 	return nil
 }
 
-func validateRepoURL(name, u string) error {
-	if u == "" {
-		return fmt.Errorf("cluster %q: `repoURL` is required (it is written into every ArgoCD Application's spec.source.repoURL); set it per cluster or fleet-wide, e.g. `repoURL: string | *argocd.repoURL`", name)
+func validateApplications(cl Cluster) error {
+	switch {
+	case !cl.WritesApplications() && cl.HasRootApplication():
+		return fmt.Errorf("cluster %q: `application` asks for a root Application, but `applications: false` writes none; remove one of them", cl.Name)
+	case cl.WritesApplications() && cl.RepoURL == "":
+		return fmt.Errorf("cluster %q: `repoURL` is required (it is written into every Argo CD Application's spec.source.repoURL); set it per cluster or fleet-wide, e.g. `clusters: [_]: repoURL: \"https://github.com/you/fleet\"`, or set `applications: false` if Argo CD does not sync the cluster", cl.Name)
 	}
 	return nil
 }
@@ -104,7 +113,7 @@ func validateRepoURL(name, u string) error {
 // decoded: #Cluster is open, and whatever else a fleet carries for its
 // components (an environment record with optional or constrained fields) need
 // not be concrete for rasm.
-var clusterFields = []string{"name", "path", "repoURL", "project", "targetRevision", "kubernetesVersion", "apiVersions", "manifestLayout", "application"}
+var clusterFields = []string{"name", "path", "repoURL", "project", "targetRevision", "kubernetesVersion", "apiVersions", "applications", "application"}
 
 func (ev *evaluator) cluster(cv cue.Value) (Cluster, error) {
 	known := ev.ctx.CompileString("{}")

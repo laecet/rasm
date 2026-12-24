@@ -8,14 +8,14 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 
-	"github.com/laecet/rasm/internal/crd"
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/crd"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 // duplicate is a CRD a source ships that is vendored from another source.
 type duplicate struct {
 	source, path, owner string
-	byHand              bool // the owner is a manifest vendored with `rasm vendor crd`
+	byHand              bool // the owner is a manifest vendored with `rasm vendor crds -f`
 }
 
 // fleetSource is what choosing an owner needs of a source: its place in the

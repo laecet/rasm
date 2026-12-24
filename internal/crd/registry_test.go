@@ -85,7 +85,7 @@ func TestGenerateWriteAndRegistry(t *testing.T) {
 	if err != nil || !manual["CiliumClusterwideNetworkPolicy"] {
 		t.Fatalf("manual kinds = %v, %v", manual, err)
 	}
-	if reg, kinds, _ := RegistrySource(root, "fleet", manual); reg != nil || len(kinds) != 0 {
+	if reg, kinds, _ := RegistrySource(root, "fleet", manual); strings.Contains(string(reg), "Cilium") || len(kinds) != 0 {
 		t.Errorf("a hand-registered kind is left to the package: %v %s", kinds, reg)
 	}
 }
@@ -241,6 +241,55 @@ func TestManualKindsReadQuotedLabelsAndRejectComputedOnes(t *testing.T) {
 	} {
 		if _, err := kindsRegisteredIn("b.cue", []byte(src)); err == nil || !strings.Contains(err.Error(), "literally") {
 			t.Errorf("%q: want an error asking for a literal kind, got %v", src, err)
+		}
+	}
+}
+
+// Kubernetes' own kinds are registered with nothing vendored; a vendored
+// schema replaces the built-in one of its API group, and stands beside that
+// of another.
+func TestRegistryHasKubernetesOwnKinds(t *testing.T) {
+	root := newModule(t)
+	reg, kinds, err := RegistrySource(root, "fleet", map[string]bool{"Pod": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kinds) != 0 {
+		t.Errorf("kinds = %v; want only the vendored ones", kinds)
+	}
+	for _, want := range []string{
+		`ConfigMap?: [_]: {apiVersion: "v1", kind: "ConfigMap", ...}`,
+		`HorizontalPodAutoscaler?: [_]: {apiVersion: *"autoscaling/v2" | "autoscaling/v1", kind: "HorizontalPodAutoscaler", ...}`,
+	} {
+		if !strings.Contains(string(reg), want) {
+			t.Errorf("registry lacks %q", want)
+		}
+	}
+	if strings.Contains(string(reg), "Pod?:") {
+		t.Error("a kind the package registers itself is registered again")
+	}
+
+	for group, api := range map[string]string{"serving.knative.dev": "serving.knative.dev/v1", "k8s.io/api/apps": "apps/v1"} {
+		kind := map[string]string{"serving.knative.dev": "Service", "k8s.io/api/apps": "Deployment"}[group]
+		dir := filepath.Join(root, "cue.mod", "gen", filepath.FromSlash(group), "v1")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		src := "package v1\n\n#" + kind + ": {\n\tapiVersion: \"" + api + "\"\n\tkind: \"" + kind + "\"\n\tmetadata: name: string\n}\n"
+		if err := os.WriteFile(filepath.Join(dir, "types_gen.cue"), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	Forget(root)
+	if reg, _, err = RegistrySource(root, "fleet", nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`Deployment?: [_]: k8s_io_api_apps_v1.#Deployment` + "\n",
+		`Service?: [_]: *serving_knative_dev_v1.#Service | *{apiVersion: "v1", kind: "Service", ...}`,
+	} {
+		if !strings.Contains(string(reg), want) {
+			t.Errorf("registry lacks %q:\n%s", want, reg)
 		}
 	}
 }

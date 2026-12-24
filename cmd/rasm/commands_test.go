@@ -9,7 +9,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func fixtureInstances() []model.Instance {
@@ -30,7 +30,6 @@ func TestLocateResolvesDeployPaths(t *testing.T) {
 	}{
 		{"deploy/aws/eu-central-1/dev/aws-eu-dev/components/podinfo-canary/_cluster_scoped/podinfo/Deployment.apps.yaml", "aws-eu-dev", "podinfo-canary", "resource", "_cluster_scoped/podinfo/Deployment.apps.yaml"},
 		{"./deploy/aws/eu-central-1/prod/aws-eu-prod/applications/podinfo.application.gen.yaml", "aws-eu-prod", "podinfo", "application", ""},
-		{"deploy/aws/eu-central-1/dev/aws-eu-dev/components/podinfo/podinfo.gen.yaml", "aws-eu-dev", "podinfo", "bundle", ""},
 		{"deploy/aws/eu-central-1/dev/aws-eu-dev/components/podinfo", "aws-eu-dev", "podinfo", "directory", ""},
 		{"deploy/aws/eu-central-1/dev/aws-eu-dev/aws-eu-dev.gen.yaml", "aws-eu-dev", "", "root-application", ""},
 	} {

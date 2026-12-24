@@ -6,13 +6,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/laecet/rasm/internal/crd"
-	"github.com/laecet/rasm/internal/ui"
+	"github.com/laecet/rasm/v2/internal/crd"
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 func vendorCmd() *cobra.Command {
 	c := &cobra.Command{Use: "vendor", Short: "Vendor CRD schemas into cue.mod/gen"}
-	c.AddCommand(vendorCRDCmd())
 	c.AddCommand(vendorCRDsCmd())
 	c.AddCommand(vendorListCmd())
 	c.AddCommand(vendorUpdateCmd())

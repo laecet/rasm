@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func groupedFixture() []model.Instance {
@@ -46,7 +46,6 @@ func TestLocateResolvesGroupedPaths(t *testing.T) {
 		{base + "applications/tenants/amplify.application.gen.yaml", "tenants/amplify", "application", ""},
 		{base + "applications/amplify.application.gen.yaml", "amplify", "application", ""},
 		{base + "components/tenants/test", "tenants/test", "directory", ""},
-		{base + "components/tenants/test/test.gen.yaml", "tenants/test", "bundle", ""},
 		{base + "components/tenants/test/kustomization.yaml", "tenants/test", "kustomization", ""},
 		{base + "components/tenants/test/tenant-test-web/Deployment.apps.yaml", "tenants/test", "resource", "tenant-test-web/Deployment.apps.yaml"},
 		{base + "components/amplify/amplify-api/Deployment.apps.yaml", "amplify", "resource", "amplify-api/Deployment.apps.yaml"},
@@ -82,7 +81,7 @@ clusters: "c": {
 components: base: {
 	name:      "base"
 	namespace: "base"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "base", namespace: "base"}}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "base", namespace: "base"}}]
 }
 
 components: app: {
@@ -90,7 +89,7 @@ components: app: {
 	name:     "app"
 	namespace: "ns-\(instance)"
 	application: metadata: name: "tenant-\(instance)"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: instance, namespace: "ns-\(instance)"}}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: instance, namespace: "ns-\(instance)"}}]
 }
 `,
 	})

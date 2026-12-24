@@ -20,32 +20,24 @@ func TestRenderWritesAKustomizationArgoCDCanBuild(t *testing.T) {
 clusters: "c": {
 	name: "c", cloud: "local", region: "none", env: "dev", clusterID: 1
 	path: "c", repoURL: "https://github.com/example/fleet", kubernetesVersion: "v1.31.0"
-	waves: [{components: [{name: "split"}, {name: "single"}, {name: "plain"}, {name: "app", instance: "a", group: "tenants"}]}]
+	waves: [{components: [{name: "split"}, {name: "plain"}, {name: "app", instance: "a", group: "tenants"}]}]
 }
 
 components: split: {
 	name:              "split"
 	namespace:         "split"
 	applicationSource: "kustomize"
-	resources: [
+	uncheckedResources: [
 		{apiVersion: "apps/v1", kind: "Deployment", metadata: {name: "web", namespace: "split"}, spec: template: spec: containers: [{name: "web", image: "example.com/web:1.0.0"}]},
 		{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "web", namespace: "split"}},
 		{apiVersion: "v1", kind: "Namespace", metadata: name: "split"},
 	]
 }
 
-components: single: {
-	name:              "single"
-	namespace:         "single"
-	manifestLayout:    "single"
-	applicationSource: "kustomize"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "one", namespace: "single"}}]
-}
-
 components: plain: {
 	name:      "plain"
 	namespace: "plain"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "p", namespace: "plain"}}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "p", namespace: "plain"}}]
 }
 
 components: app: {
@@ -53,7 +45,7 @@ components: app: {
 	name:              "app"
 	namespace:         "ns-\(instance)"
 	applicationSource: "kustomize"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: instance, namespace: "ns-\(instance)"}}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: instance, namespace: "ns-\(instance)"}}]
 }
 `,
 	})
@@ -84,9 +76,6 @@ components: app: {
 	if got := read("deploy/c/components/split/kustomization.yaml"); got != want {
 		t.Errorf("split kustomization:\n%s\nwant:\n%s", got, want)
 	}
-	if got := read("deploy/c/components/single/kustomization.yaml"); !strings.Contains(got, "resources:\n- single.gen.yaml\n") {
-		t.Errorf("single kustomization lists the bundle only:\n%s", got)
-	}
 	if got := read("deploy/c/components/tenants/a/kustomization.yaml"); !strings.Contains(got, "- ns-a/a/ConfigMap.yaml\n") {
 		t.Errorf("grouped instance kustomization:\n%s", got)
 	}
@@ -94,7 +83,7 @@ components: app: {
 		t.Errorf("a directory instance must not get a kustomization: %v", err)
 	}
 
-	for _, app := range []string{"split", "single", "tenants/a"} {
+	for _, app := range []string{"split", "tenants/a"} {
 		if got := read("deploy/c/applications/" + app + ".application.gen.yaml"); strings.Contains(got, "directory:") {
 			t.Errorf("%s: a Kustomize source must not also be a directory source:\n%s", app, got)
 		}

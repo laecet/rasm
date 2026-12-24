@@ -13,8 +13,8 @@ import (
 	"github.com/fsnotify/fsnotify"
 	"github.com/spf13/cobra"
 
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/ui"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 func watchCmd() *cobra.Command {

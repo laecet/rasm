@@ -3,7 +3,7 @@
 // them. It runs in the release job of .github/workflows/ci.yml.
 //
 // Tags are v-prefixed: Go module resolution
-// (`go install github.com/laecet/rasm/cmd/rasm@v1.2.3`) needs it.
+// (`go install github.com/laecet/rasm/v2/cmd/rasm@v2.3.4`) needs it.
 
 const types = [
   {type: 'feat', section: 'Features'},

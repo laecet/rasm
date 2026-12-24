@@ -6,7 +6,7 @@ import "strings"
 type SourceKind int
 
 const (
-	// ManifestSource is a CRD manifest at a URL or path: `rasm vendor crd -f`
+	// ManifestSource is a CRD manifest at a URL or path: `rasm vendor crds -f`
 	// or a component's `crds`.
 	ManifestSource SourceKind = iota
 	// ChartSource and KustomizationSource are what a fleet renders; only

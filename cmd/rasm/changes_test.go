@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func TestChangesTracksWhatARenderDidToTheTree(t *testing.T) {

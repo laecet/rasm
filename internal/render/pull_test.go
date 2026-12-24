@@ -14,7 +14,7 @@ import (
 	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/chartutil"
 
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 // chartRepo serves one chart, demo 0.1.0, described as marker.

@@ -11,7 +11,8 @@ import (
 	"cuelang.org/go/cue/load"
 	"cuelang.org/go/cue/parser"
 
-	"github.com/laecet/rasm/internal/crd"
+	"github.com/laecet/rasm/v2/internal/crd"
+	"github.com/laecet/rasm/v2/internal/schema"
 )
 
 // findModuleRoot walks up from dir to the directory holding cue.mod, which is
@@ -198,11 +199,15 @@ type pkg struct {
 	registered map[string]bool
 }
 
-// RegisteredKinds lists the kinds this package's #Resources accepts, sorted.
+// RegisteredKinds lists the kinds this package's #Resources accepts besides
+// Kubernetes' own, sorted.
 func (p *pkg) RegisteredKinds() []string {
+	builtins := schema.Builtins()
 	out := make([]string, 0, len(p.registered))
 	for k := range p.registered {
-		out = append(out, k)
+		if builtins[k] == nil {
+			out = append(out, k)
+		}
 	}
 	sort.Strings(out)
 	return out

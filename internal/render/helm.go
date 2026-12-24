@@ -22,8 +22,8 @@ import (
 	"helm.sh/helm/v3/pkg/release"
 	"helm.sh/helm/v3/pkg/repo"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 // helmKey keys a render by its inputs. A chart read from local files, by

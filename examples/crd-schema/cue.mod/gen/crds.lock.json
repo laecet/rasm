@@ -11,7 +11,7 @@
       "scope": "Cluster",
       "sha256": "8063493c731f8fb53414936e2be8ac3ff064680891035f1ac4bf28d5c58efa35",
       "generator": "rasm (timoni importer v0.35.0)",
-      "vendoredAt": "2026-12-02"
+      "vendoredAt": "2026-12-24"
     }
   }
 }

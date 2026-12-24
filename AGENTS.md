@@ -15,12 +15,13 @@ behavior.
 |---|---|
 | `cmd/rasm/` | Cobra commands and the render pipeline (`pipeline.go`, `render.go`, `vendor_*.go`) |
 | `internal/model/` | CUE loading and evaluation; `schema.cue` is the `#Cluster` / `#Component` schema |
+| `internal/schema/` | Checking rendered objects; `kubernetes.json.gz` is written by `scripts/kubeschemas` from pinned Kubernetes releases |
 | `internal/render/` | Helm, kustomize, chart fetching, the canonical kustomize pass |
 | `internal/emit/` | Splitting output into one file per object, paths, namespaces, pruning |
 | `internal/crd/` | CRD vendoring and `crds.lock.json`; `importer/` is vendored from timoni (Apache 2.0, keep its header) |
 | `internal/cache/` | On-disk render and evaluation caches |
 | `internal/ui/` | Live view, prompts, summary; colors live only in `theme.go` |
-| `scripts/` | The Homebrew formula generator, run by CI after a release |
+| `scripts/` | The Homebrew formula generator, run by CI after a release; `kubeschemas/`, run by hand to add a Kubernetes release |
 | `skills/` | The user-facing agent skill, embedded in the binary for `rasm --skill` |
 | `examples/` | Runnable fleets with their rendered `deploy/` committed |
 
@@ -63,7 +64,7 @@ If it touches `.goreleaser.yaml`, also run `goreleaser check` and
   iteration, timestamps or randomness may reach rendered YAML.
 - **Match the surrounding code**: naming, error wrapping
   (`fmt.Errorf("%s: %w", ...)`), imports grouped stdlib / third party /
-  `github.com/laecet/rasm/...`.
+  `github.com/laecet/rasm/v2/...`.
 - Pin every external source in examples and tests to a tag or commit, never
   a branch.
 
@@ -74,5 +75,6 @@ If it touches `.goreleaser.yaml`, also run `goreleaser check` and
 - Commit messages follow Conventional Commits. Every push of `main` to
   GitHub ships: a breaking change is a major release, `feat:` a minor, anything
   else a patch (`.releaserc.cjs`).
-- The Go module is `github.com/laecet/rasm`; the git `origin` is Entire
+- The Go module is `github.com/laecet/rasm/v2`: a new major version needs its
+  own suffix, or `go install` does not find it; the git `origin` is Entire
   (`/et/delirium/rasm`).

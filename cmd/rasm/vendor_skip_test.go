@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laecet/rasm/internal/crd"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/render"
+	"github.com/laecet/rasm/v2/internal/crd"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/render"
 )
 
 func TestCRDSourcesSkipOnlyWhatEveryUserSkips(t *testing.T) {

@@ -11,7 +11,7 @@ func KindKey(apiVersion, kind string) string { return apiVersion + "|" + kind }
 // Unused lists the packages under the module's cue.mod/gen that nothing
 // needs, sorted, and how many are kept. A package is kept when used holds
 // the KindKey of any schema in it, a CUE file of the module imports it, or
-// the lock knows it (a chart or kustomization ships it, or `rasm vendor crd`
+// the lock knows it (a chart or kustomization ships it, or `rasm vendor crds -f`
 // vendored it). The core Kubernetes schemas under k8s.io/ are never listed.
 func Unused(moduleRoot string, used map[string]bool) (unused []string, kept int, err error) {
 	lock, err := ReadLock(moduleRoot)

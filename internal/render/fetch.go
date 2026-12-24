@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/laecet/rasm/internal/atomicfile"
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/atomicfile"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func shortHash(s string) string {

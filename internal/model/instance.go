@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -20,10 +21,9 @@ type Instance struct {
 	Group     string
 	// Path is the component's package directory, relative to the module
 	// root; the entry package's for an inline component.
-	Path           string
-	Namespace      string
-	SyncWave       int
-	ManifestLayout string
+	Path      string
+	Namespace string
+	SyncWave  int
 	// "kustomize" or "directory"; empty means directory.
 	ApplicationSource string
 	Charts            []Chart
@@ -34,7 +34,12 @@ type Instance struct {
 	// VendorSkipCRDs are CRD names `rasm vendor crds` leaves out of the
 	// component's charts and kustomizations.
 	VendorSkipCRDs []string
-	Resources      []json.RawMessage
+	// Resources are the objects declared under Resources, and Unchecked those
+	// under uncheckedResources.
+	Resources []json.RawMessage
+	Unchecked []json.RawMessage
+	// CheckOutput is the component's checkOutput: "warn", "error" or "off".
+	CheckOutput string
 	// Merged into the argocd.argoproj.io/sync-options annotation of every
 	// CustomResourceDefinition the component renders, from any source.
 	CRDSyncOptions []string
@@ -109,7 +114,7 @@ func (ev *evaluator) instantiate(pl clusterPlan, e waveEntry) (Instance, error) 
 	field := fieldsOf(deploy(comp, pl, e))
 
 	inst := Instance{Cluster: cl, Component: e.Name, Instance: e.Instance, Group: e.Group, SyncWave: e.Wave,
-		Path: e.Path, Namespace: "default", ManifestLayout: cl.ManifestLayout}
+		Path: e.Path, Namespace: "default", CheckOutput: "warn"}
 	if owner == ev.entry {
 		inst.Path = ev.entryRel
 	}
@@ -126,10 +131,10 @@ func (ev *evaluator) instantiate(pl clusterPlan, e waveEntry) (Instance, error) 
 	} else if w, err := v.Int64(); err == nil {
 		inst.SyncWave = int(w)
 	}
-	if v, err := field("manifestLayout"); err != nil {
+	if v, err := field("checkOutput"); err != nil {
 		return Instance{}, err
 	} else if s, err := v.String(); err == nil {
-		inst.ManifestLayout = s
+		inst.CheckOutput = s
 	}
 	if v, err := field("applicationSource"); err != nil {
 		return Instance{}, err
@@ -194,22 +199,45 @@ func (ev *evaluator) instantiate(pl clusterPlan, e waveEntry) (Instance, error) 
 	if ev.withoutResources {
 		return inst, nil
 	}
-	if inst.Resources, err = rawList(field, "resources"); err != nil {
+	// #Component rejects the field, but nothing makes a component unify with it,
+	// and objects must not go missing without a word.
+	if v, _ := field("resources"); v.Exists() {
+		return Instance{}, fmt.Errorf("`resources` is not a field of a component; declare the objects under `Resources`, or under `uncheckedResources` to leave them unchecked")
+	}
+	if inst.Unchecked, err = rawList(field, "uncheckedResources"); err != nil {
 		return Instance{}, err
+	}
+	for n, raw := range inst.Unchecked {
+		if err := isObject(raw); err != nil {
+			return Instance{}, fmt.Errorf("uncheckedResources[%d]: %w", n, err)
+		}
 	}
 	if R, err := field("Resources"); err != nil {
 		return Instance{}, err
 	} else if R.Exists() {
-		objs, err := flattenResources(R, owner)
-		if err != nil {
+		if inst.Resources, err = flattenResources(R, owner); err != nil {
 			return Instance{}, err
 		}
-		inst.Resources = append(inst.Resources, objs...)
 	}
-	if len(inst.Charts) == 0 && len(inst.Kustomizations) == 0 && len(inst.Resources) == 0 {
-		return Instance{}, fmt.Errorf("component declares no sources; it needs at least one of `charts`, `kustomizations`, `resources` or `Resources`")
+	if len(inst.Charts) == 0 && len(inst.Kustomizations) == 0 && len(inst.Resources) == 0 && len(inst.Unchecked) == 0 {
+		return Instance{}, fmt.Errorf("component declares no sources; it needs at least one of `charts`, `kustomizations`, `Resources` or `uncheckedResources`")
 	}
 	return inst, nil
+}
+
+// isObject rejects a document without a kind or apiVersion, which would be
+// taken for an empty one and dropped.
+func isObject(raw json.RawMessage) error {
+	var o struct{ APIVersion, Kind string }
+	switch err := json.Unmarshal(raw, &o); {
+	case err != nil:
+		return err
+	case o.Kind == "":
+		return fmt.Errorf("the object has no kind")
+	case o.APIVersion == "":
+		return fmt.Errorf("the object has no apiVersion")
+	}
+	return nil
 }
 
 // deploy fills a wave entry's deployment into its component.
@@ -354,8 +382,8 @@ func flattenResources(R cue.Value, owner *pkg) ([]json.RawMessage, error) {
 		}
 		kind := sel.Unquoted()
 		if !owner.registered[kind] {
-			return nil, fmt.Errorf("Resources.%s: kind %q has no schema, so nothing would check its fields; vendor it (`rasm vendor crds`, or `rasm vendor crd -f <crd.yaml or url>`) and rasm registers it (kinds with a schema: %s)",
-				kind, kind, strings.Join(owner.RegisteredKinds(), ", "))
+			return nil, fmt.Errorf("Resources.%s: kind %q has no schema, so nothing would check its fields; vendor it (`rasm vendor crds`, or `rasm vendor crds -f <crd.yaml or url>` for one that no chart ships). Besides Kubernetes' own, the kinds with a schema are: %s",
+				kind, kind, cmp.Or(strings.Join(owner.RegisteredKinds(), ", "), "none"))
 		}
 		names, err := kinds.Value().Fields()
 		if err != nil {
@@ -367,12 +395,15 @@ func flattenResources(R cue.Value, owner *pkg) ([]json.RawMessage, error) {
 				continue
 			}
 			if av := names.Value().LookupPath(cue.ParsePath("apiVersion")); av.Exists() && av.Validate(cue.Concrete(true)) != nil {
-				return nil, fmt.Errorf("Resources.%s.%s: apiVersion is not determined: kind %q has schemas in more than one API group (`rasm vendor list` shows them); set apiVersion on the object, or prune the schemas you do not use (`rasm vendor prune`)",
+				return nil, fmt.Errorf("Resources.%s.%s: apiVersion is not determined: kind %q has schemas in more than one API group (`rasm vendor list` shows the vendored ones); set apiVersion on the object, or prune the schemas you do not use (`rasm vendor prune`)",
 					kind, nsel.Unquoted(), kind)
 			}
 			b, err := names.Value().MarshalJSON()
 			if err != nil {
 				return nil, fmt.Errorf("Resources: %w", err)
+			}
+			if err := isObject(b); err != nil {
+				return nil, fmt.Errorf("Resources.%s.%s: %w; is the component declared as `#Component & {...}`, which fills it in?", kind, nsel.Unquoted(), err)
 			}
 			objs = append(objs, obj{kind: kind, name: nsel.Unquoted(), body: b})
 		}

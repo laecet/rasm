@@ -8,8 +8,8 @@ Renders a fleet of Kubernetes clusters from CUE to committed YAML.
 You declare clusters, components, and the waves that order them. `rasm render`
 evaluates the CUE, renders each component's Helm charts, Kustomize builds and
 CUE-authored resources, and writes the result under `deploy/` for Argo CD to
-sync. Output is deterministic, cached, and checked against vendored CRD
-schemas.
+sync. Output is deterministic, cached, and checked against the schemas of
+Kubernetes and of your CRDs.
 
 ## 🔭 How it works
 
@@ -93,7 +93,7 @@ curl -fsSL https://github.com/laecet/rasm/releases/latest/download/rasm_darwin_a
 sudo mv rasm /usr/local/bin/
 ```
 
-On any other platform, `go install github.com/laecet/rasm/cmd/rasm@latest`
+On any other platform, `go install github.com/laecet/rasm/v2/cmd/rasm@latest`
 builds it from source. `rasm version` prints what you have.
 
 ### Releasing
@@ -116,14 +116,15 @@ Tags are created on GitHub only: `git fetch --tags` from there to get them.
 
 ## 🚀 Use
 
-From the root of a CUE module whose root package declares `clusters`:
+In an empty directory, `rasm init` writes a small fleet to start from. Then,
+from the root of a CUE module whose root package declares `clusters`:
 
 ```
 rasm render
 ```
 
-That renders the whole fleet into `./deploy/`. Everything it needs is declared
-in CUE; flags exist only to deviate from that:
+That renders the whole fleet into `./deploy/`. What the output
+contains is declared in CUE; flags choose what to render and how to run:
 
 | flag | meaning |
 |---|---|
@@ -134,6 +135,7 @@ in CUE; flags exist only to deviate from that:
 | `--changes` | list every file the render added, modified or removed (the summary shows the first eight) |
 | `--diff` | print a unified diff of every changed file after the summary |
 | `--check` | write and prune nothing; report what would change and exit 1 if anything would |
+| `--json` | print the result as JSON: changes, warnings, and errors with their file and field |
 | `--keep-stale` | write the render but prune nothing: files rasm did not write this run stay |
 | `--no-progress` | plain progress lines instead of the live view (automatic when stderr is not a terminal) |
 | `--src` | the package declaring `clusters`, if not the module root (default: `.`) |
@@ -141,7 +143,6 @@ in CUE; flags exist only to deviate from that:
 | `--charts` | directories searched for vendored charts before pulling |
 | `--no-cache` | bypass the evaluation and render caches |
 | `--concurrency` | parallel renders (default: CPUs) |
-| `--eval-workers` | CUE evaluators running in parallel (default: 2; each holds its own copy of the packages, so memory grows with it) |
 
 `--select` keys are the cluster's own concrete fields, one level of nesting
 included as `a.b`; `rasm list` prints them. Selecting nothing is an error.
@@ -153,12 +154,13 @@ pruned. A cluster with a failing instance keeps its stale files.
 
 | command | what it does |
 |---|---|
-| `rasm watch` | renders, then renders again whenever a source file under the module changes; takes every `render` flag, and `--diff` makes it a live preview |
+| `rasm init [module]` | starts a fleet in the current directory: one cluster, one component, ready to render |
+| `rasm watch` | renders, then renders again whenever a source file under the module changes; takes every `render` flag but `--json`, and `--diff` makes it a live preview |
 | `rasm show --cluster X --instance Y` | prints the rendered manifests to stdout as one YAML stream, writing nothing; `--values` prints what the instance evaluated to instead; with no selection, on a terminal, it asks which instance |
 | `rasm list` | every cluster with its deploy path and selectable fields, and its instances in wave order with component, namespace and CUE package; `--json` for scripts |
 | `rasm explain <path under deploy/>` | which cluster and instance own a file, the CUE package behind it, and for a resource file, which chart, kustomization or `Resources` entry produced it; with no path, on a terminal, it asks which instance and file |
 | `rasm vendor crds` | vendors the schemas of every CRD the fleet's charts and kustomizations ship, or components list; `--check` for CI ([CRD schemas](#crd-schemas)) |
-| `rasm vendor crd -f <crd.yaml\|url>` | the same for one manifest |
+| `rasm vendor crds -f <crd.yaml\|url>` | the same for one manifest, for a CRD no component ships |
 | `rasm vendor list` / `update` / `prune` | what is vendored, from where, at which version; re-fetch the URL sources; remove schemas no component uses and no chart ships. `update` and `prune` list what they are about to overwrite or remove and ask first on a terminal; `--yes` skips the question |
 | `rasm cache path\|prune\|clear` | the on-disk caches |
 | `rasm version` | the build |
@@ -199,6 +201,7 @@ clusters:  36
 instances: 364
 helm:      12 rendered, 165 mem hits, 123 disk hits
 kustomize: 1 rendered, 35 mem hits, 0 disk hits
+checked:   5210 objects, no problems
 changed:   3 files · 1 new, 1 modified, 1 removed
            A deploy/aws/eu-central-1/dev/aws-eu-central-1-dev/components/keda/keda/Deployment.apps.yaml
            D deploy/aws/eu-central-1/dev/aws-eu-central-1-dev/components/keda/keda/Job.batch.yaml
@@ -212,6 +215,12 @@ Files whose bytes did not change are not rewritten, so `changed` is what
 `git status deploy/` will say. `--changes` lists every path; `--diff` follows
 the summary with a unified diff of each changed file, colored on a terminal
 and plain when piped.
+
+`--json` prints the result as one JSON document on stdout instead, for scripts
+and agents, whether or not the render succeeds: `ok`, `changes` (with each
+diff, given `--diff`), `checked`, `warnings` and `errors`. An error in the CUE
+has its `file`, `line` and CUE `path`; a problem in a rendered object names
+the object and the field.
 
 `--check` renders without writing or pruning, prints the same summary with
 `would change` in place of `changed`, and exits 1 if anything would. That is
@@ -239,7 +248,8 @@ on macOS, `$XDG_CACHE_HOME/rasm` on Linux), never inside the repo.
   within a run; an on-disk store persists them between runs. Keys cover
   every input that can change output: chart identity and source, release,
   namespace, Kubernetes version and values for Helm; the full kustomization
-  for Kustomize.
+  for Kustomize. What the
+  output check found is kept beside them.
 - **Charts.** Downloaded archives and git checkouts, immutable for a pinned
   version.
 
@@ -341,10 +351,10 @@ inner field: Cilium's `values.cluster: {name, id}` shadows `cluster`, and
 aliases for exactly that: declare `_cluster: _` and write
 `cluster: {name: _cluster.name, id: _cluster.clusterID}`.
 
-`charts`, `kustomizations` and `resources` are lists, so one component may
+`charts`, `kustomizations` and `uncheckedResources` are lists, so one component may
 draw on any number of Helm charts, Kustomize builds and CUE-authored
 manifests at once. Emission order is the declared order: every chart, then
-every kustomization, then `resources`, then the `Resources` registry sorted by
+every kustomization, then `uncheckedResources`, then the `Resources` registry sorted by
 kind and name. A Kustomization may be local or remote:
 
 ```cue
@@ -499,13 +509,32 @@ an `insteadOf` rewrite written from a secret cover the common cases.
 
 <a id="crd-schemas"></a>
 
-### 🛡️ CRD schemas
+### 🛡️ What rasm checks
 
-A component has two places for CUE-authored objects. `resources` is a list,
-positional and unchecked. `Resources` is a kind → name → object map, and every
-object in it is unified with the vendored schema for its kind, so a mistake
-fails `rasm render` instead of reaching the cluster. A kind with no vendored
-schema is an error, not a silent pass.
+Every object rasm renders is checked: field names, types and required fields.
+Kubernetes' own kinds are built in, for each cluster's `kubernetesVersion`.
+Custom kinds are checked against the CRD that a chart ships beside them, or
+against the schemas you vendor.
+
+| where the object comes from | a problem |
+|---|---|
+| `Resources`, your own objects by kind and name | fails the render; a kind with no schema does too |
+| `charts` and `kustomizations` | is a warning, or what `checkOutput` says |
+| `uncheckedResources`, your own objects as a list | is not looked for |
+
+`checkOutput` is a field of the component: `"warn"` unless set, `"error"` to
+fail the render, `"off"` to skip the check. For the whole fleet:
+
+```cue
+#Component: checkOutput: "error"
+```
+
+The `checked:` line of the summary counts the objects checked and names the
+kinds nothing had a schema for. rasm knows Kubernetes 1.30 to 1.36; on another
+version it uses the nearest, and problems with Kubernetes' own kinds are only
+warnings.
+
+#### Vendoring CRD schemas
 
 The fleet's charts and kustomizations ship most CRDs themselves, and one
 command vendors all of them, at the versions actually deployed:
@@ -533,7 +562,7 @@ When two sources ship the same CRD, it is vendored from one:
 
 - the first, in the fleet's order, that ships it;
 - of one chart at several versions (a staged upgrade), the newest;
-- a manifest vendored by hand with `rasm vendor crd` keeps its CRD for as
+- a manifest vendored by hand with `rasm vendor crds -f` keeps its CRD for as
   long as its generated file exists; delete the file to hand it to a chart.
 
 rasm warns when the copies differ. To choose the other source, list the CRD
@@ -558,9 +587,10 @@ The rules of that registry:
   or its `apiVersion` must select one, and rasm says so when neither does.
   `rasm vendor prune` removes the schemas no component uses and no chart
   ships, which is where most of these collisions come from.
-- Core Kubernetes kinds come from `cue get go k8s.io/api/...` packages under
-  `cue.mod/gen`, with `apiVersion` and `kind` pinned by rasm, or by the
-  fleet under `cue.mod/usr` as `cue get go` intends.
+- Kubernetes' own kinds are built in and open in CUE; rasm checks their fields
+  after rendering, against the cluster's own version. A schema you vendor for
+  the same API group replaces the built-in one. A kind that a CRD also
+  defines, like Knative's `Service`, needs an `apiVersion` to choose.
 
 Registering a kind by hand in the fleet package remains possible and wins
 over the generated entry for that kind. rasm finds it by reading the
@@ -576,16 +606,13 @@ sources (`fleetSources`) to say that `also` is complete for them; from then on a
 run over part of the fleet removes a package its source stopped shipping,
 unless the lock says another source still ships it. Until then, and again
 once a source is added to or removed from the fleet, or a fleet package is
-vendored by hand, it removes nothing. A lock written by an earlier rasm has
-none of this: `rasm vendor crds --check` fails on it once, asking for the
-run that brings it up to date, and a whole-fleet `rasm vendor crds` does so
-without touching a schema.
+vendored by hand, it removes nothing.
 `rasm vendor list` prints that; `rasm vendor update` re-fetches the URL and
 path sources and regenerates, and with `--check` reports a source that moved
 upstream, which is how a URL pinned to a branch instead of a tag is caught.
 A kind, or a version of one, that the source no longer has is removed.
 
-For one CRD that no component ships, `rasm vendor crd -f <url|path>` does the
+For one CRD that no component ships, `rasm vendor crds -f <url|path>` does the
 same for that manifest, narrowed with `--kind Kind[,Kind.group...]` when it
 bundles many.
 
@@ -614,14 +641,11 @@ unless set explicitly. What fails, and how it reads:
 |---|---|
 | wrong type, anywhere: `enableDefaultDeny: ingress: "yes"` | `...spec.enableDefaultDeny.ingress: conflicting values "yes" and bool` |
 | field the CRD lacks, at the top level or in `metadata` | `..."allow-dns".bogus: field not allowed` |
-| kind nobody vendored: `Resources: Certificate: ...` | `kind "Certificate" has no schema, so nothing would check its fields; vendor it (rasm vendor crds, or rasm vendor crd -f ...)` |
+| misspelt field, anywhere: `Deployment: web: spec: replicaz: 2` | `Deployment web: spec.replicaz: unknown field; did you mean "replicas"?` |
+| API the cluster lacks, on Kubernetes 1.33: `MutatingAdmissionPolicy: ...` | `Kubernetes 1.33 does not serve admissionregistration.k8s.io/v1 MutatingAdmissionPolicy; it serves admissionregistration.k8s.io/v1alpha1` |
+| kind nobody vendored: `Resources: Certificate: ...` | `kind "Certificate" has no schema, so nothing would check its fields; vendor it (rasm vendor crds, or rasm vendor crds -f ...)` |
 
-One limit of the generator: for a CRD with `oneOf`/`anyOf` rules it emits
-`#Spec: matchN(...) & {...}`, which CUE v0.15 treats as open, so an unknown
-field under that `spec` passes. Wrong types still fail.
 
-Core Kubernetes kinds (`ConfigMap`, `Deployment`, ...) register the same way,
-with schemas from `cue get go k8s.io/api/...` rather than a CRD.
 
 `examples/crd-schema` is the complete setup, a vendored schema and a
 component, and renders offline:
@@ -648,7 +672,7 @@ are written as objects of their own. Whether a kind is namespaced comes from Kub
 the component renders, and the scopes `cue.mod/gen/crds.lock.json` records
 for vendored CRDs. An object of a kind none of them knows is left as it is,
 filed under `_cluster_scoped`, and warned about: vendor its CRD with `rasm
-vendor crd` or `rasm vendor crds`, or give it a namespace.
+vendor crds`, or give it a namespace.
 
 `path` must be relative, must not contain `..`, and must be unique across
 clusters; compute it in CUE however suits the repository, for example
@@ -694,6 +718,13 @@ The generated Applications assume a few things. Change any of them through
 - **Namespaces are created on sync**, by the `CreateNamespace=true` option.
   With another GitOps tool, declare them yourself.
 
+If Argo CD does not sync the fleet, turn the Applications off; `repoURL` is
+then not needed:
+
+```cue
+clusters: [_]: applications: false
+```
+
 To let Argo CD delete what you remove from a component, turn pruning on for
 the whole fleet:
 
@@ -725,13 +756,7 @@ case; characters Kubernetes permits in names but filesystems dislike (`:`)
 become `_`. Generated Applications set `spec.source.directory.recurse: true`
 so Argo CD reads the whole tree.
 
-For one concatenated file per component instead, set `manifestLayout` on a
-cluster or a component:
 
-```cue
-clusters: [NAME=string]: manifestLayout: "single"   // fleet-wide
-components: argocd: manifestLayout:       "single"   // one component
-```
 
 ### 🧩 Kustomize Applications
 

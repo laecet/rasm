@@ -26,9 +26,9 @@ package fleet
 	// Extra entries for .Capabilities.APIVersions, appended to Helm's defaults.
 	apiVersions?: [...string]
 
-	// "split" writes one file per rendered resource; "single" writes one
-	// concatenated document. A component may override it.
-	manifestLayout?: "split" | "single"
+	// false writes no Argo CD Applications for the cluster, for a fleet that
+	// another tool syncs; repoURL is then not needed.
+	applications?: bool // true
 
 	// Deployment order. A wave's index becomes the sync-wave annotation of
 	// every component in it. An instance may appear once per cluster, or
@@ -111,9 +111,9 @@ package fleet
 	...
 }
 
-// Kind -> name -> object. rasm registers every kind vendored under
-// cue.mod/gen; an object unifies with its kind's schema, and a kind with no
-// schema is rejected.
+// Kind -> name -> object. rasm registers Kubernetes' own kinds and every kind
+// vendored under cue.mod/gen; an object is checked against its kind's schema,
+// and a kind with no schema is rejected.
 #Resources: {
 	// Open on purpose: a registered kind is closed by its vendored definition,
 	// and an unregistered one is reported by rasm with what to do about it
@@ -170,15 +170,17 @@ package fleet
 	// whatever produced it. ["Prune=false"] keeps a prune from deleting a CRD,
 	// and with it every object of that kind.
 	crdSyncOptions: [...string]
-	// Positional and unvalidated; use Resources for anything with a schema.
-	resources: [...{...}]
 	Resources: #Resources
+	// Whole objects that nothing checks, for what Resources cannot hold.
+	uncheckedResources: [...{...}]
+
+	// What a problem in the charts' and kustomizations' output does: print a
+	// warning, fail the render, or nothing. A problem in Resources always
+	// fails it.
+	checkOutput: *"warn" | "error" | "off"
 
 	// The wave index unless the component says otherwise.
 	syncWave: int | *wave
-
-	// Overrides the cluster's manifestLayout for this component only.
-	manifestLayout?: "split" | "single"
 
 	// How Argo CD reads the instance's directory. "kustomize" writes a
 	// kustomization.yaml listing the rendered files, so the Application is a

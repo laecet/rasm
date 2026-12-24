@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laecet/rasm/internal/cache"
+	"github.com/laecet/rasm/v2/internal/cache"
 )
 
 func writeFile(t *testing.T, p, body string) {

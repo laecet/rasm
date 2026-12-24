@@ -1,15 +1,19 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
 
-	"github.com/laecet/rasm/internal/crd"
-	"github.com/laecet/rasm/internal/emit"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/render"
+	"github.com/laecet/rasm/v2/internal/crd"
+	"github.com/laecet/rasm/v2/internal/emit"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/render"
 )
+
+// declaredSource labels the objects a component declares under Resources.
+const declaredSource = "Resources"
 
 // writeRootApplications writes one root Application per cluster that asked
 // for one.
@@ -50,7 +54,7 @@ func writeGroupApplications(out string, ch *changes, all, rendered []model.Insta
 	seen := map[key]bool{}
 	for _, i := range rendered {
 		k := key{i.Cluster.Name, i.Group}
-		if i.Group == "" || seen[k] {
+		if i.Group == "" || seen[k] || !i.Cluster.WritesApplications() {
 			continue
 		}
 		seen[k] = true
@@ -124,14 +128,40 @@ func scopesFor(r *render.Renderer, docs []emit.Doc) (map[string]bool, error) {
 // order is declared order: every chart, then every kustomization, then
 // bare resources. Both loops walk slices built from CUE lists, so no map
 // iteration can reach the output.
-func renderDocs(r *render.Renderer, inst model.Instance) ([]emit.Doc, error) {
-	fail := func(err error) error { return fmt.Errorf("%s/%s: %w", inst.Cluster.Name, inst.Instance, err) }
+//
+// What each source rendered is checked by c, unless c is nil.
+func renderDocs(r *render.Renderer, c *outputChecker, inst model.Instance) ([]emit.Doc, error) {
+	fail := func(err error) error {
+		return &model.InstanceError{Cluster: inst.Cluster.Name, Instance: inst.Slug(), Err: err}
+	}
 	var rendered []string
-	if err := eachSource(r, inst, func(_, out string) (bool, error) {
+	var problems findingsError
+	check := func(source, out string) error {
+		err := c.check(inst, source, out)
+		var found findingsError
+		if errors.As(err, &found) {
+			problems = append(problems, found...)
+			return nil
+		}
+		return err
+	}
+	if err := eachSource(r, inst, func(label, out string) (bool, error) {
 		rendered = append(rendered, out)
-		return false, nil
+		return false, check(label, out)
 	}); err != nil {
 		return nil, fail(err)
+	}
+	if len(inst.Resources) > 0 {
+		declared, err := emit.Docs(model.Instance{Resources: inst.Resources}, nil)
+		if err != nil {
+			return nil, fail(err)
+		}
+		if err := check(declaredSource, string(emit.Single(declared))); err != nil {
+			return nil, fail(err)
+		}
+	}
+	if len(problems) > 0 {
+		return nil, fail(problems)
 	}
 	docs, err := emit.Docs(inst, rendered)
 	if err != nil {
@@ -165,31 +195,22 @@ func renderDocs(r *render.Renderer, inst model.Instance) ([]emit.Doc, error) {
 }
 
 // renderInstance renders one instance to its files under out.
-func renderInstance(r *render.Renderer, ch *changes, out string, inst model.Instance) error {
-	docs, err := renderDocs(r, inst)
+func renderInstance(r *render.Renderer, c *outputChecker, ch *changes, out string, inst model.Instance) error {
+	docs, err := renderDocs(r, c, inst)
 	if err != nil {
 		return err
 	}
-	split := inst.ManifestLayout != "single"
 	dir := emit.ComponentDir(inst.OutputBase(), inst.Slug())
 	var written []string
-	if split {
-		files, err := emit.Split(docs)
-		if err != nil {
-			return fmt.Errorf("%s/%s: %w", inst.Cluster.Name, inst.Slug(), err)
-		}
-		for rel, body := range files {
-			if err := ch.write(out, filepath.Join(dir, rel), body); err != nil {
-				return err
-			}
-			written = append(written, rel)
-		}
-	} else if body := emit.Single(docs); len(body) > 0 {
-		p := emit.ComponentPath(inst.OutputBase(), inst.Slug())
-		if err := ch.write(out, p, body); err != nil {
+	files, err := emit.Split(docs)
+	if err != nil {
+		return fmt.Errorf("%s/%s: %w", inst.Cluster.Name, inst.Slug(), err)
+	}
+	for rel, body := range files {
+		if err := ch.write(out, filepath.Join(dir, rel), body); err != nil {
 			return err
 		}
-		written = append(written, filepath.Base(p))
+		written = append(written, rel)
 	}
 	kustomize := inst.ApplicationSource == "kustomize"
 	if kustomize {
@@ -201,8 +222,11 @@ func renderInstance(r *render.Renderer, ch *changes, out string, inst model.Inst
 			return err
 		}
 	}
+	if !inst.Cluster.WritesApplications() {
+		return nil
+	}
 	// Argo CD refuses a source that is both a directory and a Kustomize app.
-	app, err := emit.Application(inst, split && !kustomize)
+	app, err := emit.Application(inst, !kustomize)
 	if err != nil {
 		return fmt.Errorf("%s/%s: %w", inst.Cluster.Name, inst.Slug(), err)
 	}

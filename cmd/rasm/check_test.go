@@ -21,7 +21,7 @@ clusters: demo: {
 }
 components: ok: {
 	name: "ok", namespace: "demo"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "ok", namespace: "demo"}}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "ok", namespace: "demo"}}]
 }
 `,
 	})
@@ -56,7 +56,7 @@ clusters: demo: {
 }
 components: ok: {
 	name: "ok", namespace: "demo"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "ok", namespace: "demo"}}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "ok", namespace: "demo"}}]
 }
 `,
 	})
@@ -116,7 +116,7 @@ clusters: demo: {
 }
 components: ok: {
 	name: "ok", namespace: "demo"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "ok", namespace: "demo"}}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "ok", namespace: "demo"}}]
 }
 `,
 	})

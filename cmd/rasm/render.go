@@ -14,11 +14,11 @@ import (
 	"github.com/aymanbagabas/go-udiff"
 	"github.com/spf13/cobra"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/emit"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/render"
-	"github.com/laecet/rasm/internal/ui"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/emit"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/render"
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 // checkFailed is what a --check returns when something would change: the
@@ -38,7 +38,11 @@ type renderOptions struct {
 	listChanges bool
 	showDiff    bool
 	check       bool
+	json        bool
 }
+
+// maxWarnings is how many problems in rendered objects are listed in full.
+const maxWarnings = 20
 
 func (o *renderOptions) addFlags(c *cobra.Command) {
 	o.fleetOptions.addFlags(c)
@@ -76,20 +80,36 @@ func renderCmd() *cobra.Command {
   rasm render --changes                        # list every file that changed
   rasm render --diff                           # and show the diff of each
   rasm render --check                          # write nothing; exit 1 if deploy/ is out of date
+  rasm render --json                           # the result for a script or an agent
   rasm render --keep-going                     # report every failing instance, not just the first
   rasm render --src examples/crd-schema --out /tmp/out`,
 		RunE: func(cmd *cobra.Command, args []string) error { return runRender(&o) },
 	}
 	o.addFlags(c)
+	c.Flags().BoolVar(&o.json, "json", false, "print the result as JSON: changes, warnings, and errors with their file and field")
 	return c
 }
 
 // runRender is one render of the fleet (or the selected part of it) into
-// deploy/, with the live view, summary and diff the flags ask for.
+// deploy/, reported as the flags ask.
 func runRender(o *renderOptions) error {
 	if err := o.validate(); err != nil {
 		return err
 	}
+	if !o.json {
+		return renderFleet(o, nil)
+	}
+	res := newReport(o.check)
+	err := renderFleet(o, res)
+	if werr := res.write(os.Stdout, err); werr != nil {
+		return werr
+	}
+	return err
+}
+
+// renderFleet renders and prints the live view, summary and diff, or fills res
+// when it is not nil.
+func renderFleet(o *renderOptions, res *report) error {
 	t := renderTimes{start: time.Now()}
 	rep := o.reporter()
 	var disk *cache.Store
@@ -109,10 +129,27 @@ func runRender(o *renderOptions) error {
 
 	var r *render.Renderer
 	r, disk = o.newRenderer(f.ModuleRoot, rep)
+	if res != nil {
+		r.Warn = func(msg string) { res.warn(msg); rep.Warn(msg) }
+	}
+	checks := newOutputChecker(f.ModuleRoot, disk)
 	t1 := time.Now()
 	ch := newChanges(o.check)
 	interrupted := rep.Interrupted()
-	failures, failed := o.renderAll(r, ch, insts, rep, interrupted)
+	failures, failed := o.renderAll(r, checks, ch, insts, rep, interrupted)
+	if res != nil {
+		res.Clusters, res.Instances = countClusters(insts), len(insts)
+		res.Checked = checkedReport{Objects: checks.objects, WithoutSchema: checks.withoutSchema()}
+		for _, f := range checks.sorted() {
+			res.Warnings = append(res.Warnings, f)
+		}
+		defer func() { res.changed(ch, o.showDiff) }()
+	} else {
+		defer func() {
+			rep.Finish("")
+			checks.print(os.Stderr, rep.Styles())
+		}()
+	}
 	select {
 	case <-interrupted:
 		return fmt.Errorf("%w: the instances rendered so far are written in full; nothing was pruned", ui.ErrInterrupted)
@@ -162,8 +199,10 @@ func runRender(o *renderOptions) error {
 	}
 	rep.Finish(fmt.Sprintf("%s %d clusters · %d instances · %s · %s", rep.Styles().OK.Render("✓"),
 		countClusters(insts), len(insts), changed, time.Since(t.start).Round(time.Millisecond)))
-	o.printSummary(f, r.Stats(), ch, insts, t)
-	if o.showDiff {
+	if res == nil {
+		o.printSummary(f, r.Stats(), checks, ch, insts, t)
+	}
+	if o.showDiff && res == nil {
 		for _, e := range ch.entries() {
 			c := ch.content[e.path]
 			fmt.Println()
@@ -185,7 +224,7 @@ type renderTimes struct {
 // renderAll renders every instance, --concurrency at a time. After Ctrl+C
 // nothing new starts; without --keep-going nothing new starts after the
 // first failure. It returns the failures and the cluster paths they hit.
-func (o *renderOptions) renderAll(r *render.Renderer, ch *changes, insts []model.Instance, rep *ui.Reporter, interrupted <-chan struct{}) ([]error, map[string]bool) {
+func (o *renderOptions) renderAll(r *render.Renderer, checks *outputChecker, ch *changes, insts []model.Instance, rep *ui.Reporter, interrupted <-chan struct{}) ([]error, map[string]bool) {
 	sem := make(chan struct{}, o.concurrency)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -213,7 +252,7 @@ func (o *renderOptions) renderAll(r *render.Renderer, ch *changes, insts []model
 			}
 			began := time.Now()
 			rep.Working(inst.Cluster.Name, inst.Slug())
-			if err := renderInstance(r, ch, o.out, inst); err != nil {
+			if err := renderInstance(r, checks, ch, o.out, inst); err != nil {
 				mu.Lock()
 				failures = append(failures, err)
 				failed[inst.Cluster.Path] = true
@@ -285,7 +324,7 @@ func (o *renderOptions) warnOrphans(f *model.Fleet, rep *ui.Reporter) error {
 }
 
 // printSummary prints the rows under the finished view.
-func (o *renderOptions) printSummary(f *model.Fleet, st render.Stats, ch *changes, insts []model.Instance, t renderTimes) {
+func (o *renderOptions) printSummary(f *model.Fleet, st render.Stats, checks *outputChecker, ch *changes, insts []model.Instance, t renderTimes) {
 	loadDur, renderDur, pruneDur := t.load, t.render, t.prune
 	t0 := t.start
 	limit := 8
@@ -298,6 +337,8 @@ func (o *renderOptions) printSummary(f *model.Fleet, st render.Stats, ch *change
 		{Key: "helm", Value: fmt.Sprintf("%d rendered, %d mem hits, %d disk hits", st.HelmRendered, st.HelmMem, st.HelmDisk)},
 		{Key: "kustomize", Value: fmt.Sprintf("%d rendered, %d mem hits, %d disk hits", st.KustRendered, st.KustMem, st.KustDisk)},
 	}
+	checked, notes := checks.summary()
+	rows = append(rows, ui.Row{Key: "checked", Value: checked, Notes: notes})
 	switch {
 	case o.instance != "":
 		rows = append(rows, ui.Row{Key: "stale", Value: "not checked (--instance renders a partial tree)"})

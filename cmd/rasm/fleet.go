@@ -10,21 +10,20 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/crd"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/render"
-	"github.com/laecet/rasm/internal/ui"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/crd"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/render"
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 // fleetOptions are the flags every command that evaluates the fleet shares:
 // where it is, how to evaluate it, and which part of it the command is about.
 type fleetOptions struct {
-	src         string
-	noCache     bool
-	evalWorkers int
-	noProgress  bool
-	keepGoing   bool
+	src        string
+	noCache    bool
+	noProgress bool
+	keepGoing  bool
 
 	cluster  string
 	instance string
@@ -45,7 +44,6 @@ type fleetOptions struct {
 func (o *fleetOptions) addFlags(c *cobra.Command) {
 	c.Flags().StringVar(&o.src, "src", ".", "path to the CUE fleet module")
 	c.Flags().BoolVar(&o.noCache, "no-cache", false, "disable the evaluation and render caches")
-	c.Flags().IntVar(&o.evalWorkers, "eval-workers", 0, "CUE evaluators running in parallel (default: 2; each holds its own copy of the packages, so memory grows with it)")
 	c.Flags().BoolVar(&o.noProgress, "no-progress", false, "plain progress lines instead of the live view (automatic when not a terminal)")
 	c.Flags().BoolVar(&o.keepGoing, "keep-going", false, "carry on past a failing instance and report every failure at the end")
 	c.Flags().StringVar(&o.cluster, "cluster", "", "only this cluster")
@@ -89,7 +87,6 @@ func (o *fleetOptions) load(rep *ui.Reporter) (*model.Fleet, []model.Instance, e
 	defer warnCacheWrites(rep.Warn, evalCache)
 	rep.Phase("Evaluating the fleet")
 	f, err := model.LoadWith(o.src, model.Options{
-		Workers:          o.evalWorkers,
 		KeepGoing:        o.keepGoing,
 		WithoutResources: o.withoutResources,
 		Cache:            evalCache,

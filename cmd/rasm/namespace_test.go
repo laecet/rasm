@@ -6,10 +6,10 @@ import (
 
 	yamlv3 "gopkg.in/yaml.v3"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/emit"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/render"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/emit"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/render"
 )
 
 // An object without a namespace gets the one the instance's Application syncs
@@ -25,7 +25,7 @@ func TestObjectsTakeTheApplicationsDestination(t *testing.T) {
 	} {
 		inst := model.Instance{Instance: "app", Namespace: "app", Application: json.RawMessage(application),
 			Resources: []json.RawMessage{json.RawMessage(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"c"},"data":{"a":"\n  x\ny\n"}}`)}}
-		docs, err := renderDocs(r, inst)
+		docs, err := renderDocs(r, nil, inst)
 		if err != nil {
 			t.Fatalf("%s: %v", application, err)
 		}

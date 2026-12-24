@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/laecet/rasm/internal/atomicfile"
+	"github.com/laecet/rasm/v2/internal/atomicfile"
 )
 
 // Version salts every key, with the build (see salt); bump it by hand for an

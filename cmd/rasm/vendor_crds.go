@@ -14,17 +14,19 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/laecet/rasm/internal/crd"
-	"github.com/laecet/rasm/internal/emit"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/render"
-	"github.com/laecet/rasm/internal/ui"
+	"github.com/laecet/rasm/v2/internal/crd"
+	"github.com/laecet/rasm/v2/internal/emit"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/render"
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 func vendorCRDsCmd() *cobra.Command {
 	var (
 		o     fleetOptions
 		check bool
+		files []string
+		kinds []string
 	)
 	c := &cobra.Command{
 		Use:   "crds",
@@ -40,15 +42,32 @@ Every vendored kind is registered under #Resources by rasm itself at render
 time, so a kind is declarable the moment its schema is vendored.
 
 --check writes nothing and exits 1 if any schema, or the lock, would change:
-the CI assertion that cue.mod/gen matches the charts.`,
+the CI assertion that cue.mod/gen matches the charts.
+
+For a CRD that no component ships, -f vendors one manifest and leaves the
+fleet alone. A manifest holding many CRDs (a controller's install.yaml) can
+be narrowed with --kind.`,
 		Example: `  rasm vendor crds
   rasm vendor crds --check              # CI: are the schemas current?
-  rasm vendor crds --cluster aws-eu-dev --instance cilium`,
-		RunE: func(cmd *cobra.Command, args []string) error { return runVendorCRDs(cmd, &o, check) },
+  rasm vendor crds --cluster aws-eu-dev --instance cilium
+  rasm vendor crds -f https://github.com/fluxcd/flux2/releases/download/v2.7.0/install.yaml --kind Kustomization,HelmRelease`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			switch {
+			case len(files) == 0 && len(kinds) > 0:
+				return fmt.Errorf("--kind narrows the manifest given with -f")
+			case len(files) > 0 && (check || o.filtered()):
+				return fmt.Errorf("-f vendors one manifest whatever the fleet: it takes no --check, --cluster, --instance or --select")
+			case len(files) > 0:
+				return vendorManifests(cmd, o.src, files, kinds)
+			}
+			return runVendorCRDs(cmd, &o, check)
+		},
 	}
 	o.addFlags(c)
 	o.addChartsFlag(c)
 	c.Flags().BoolVar(&check, "check", false, "write nothing; exit 1 if any schema or the lock would change")
+	c.Flags().StringArrayVarP(&files, "file", "f", nil, "vendor this CRD YAML file or URL instead of the fleet's (repeatable)")
+	c.Flags().StringSliceVar(&kinds, "kind", nil, "with -f, only these kinds, as Kind or Kind.group (default: every CRD in the manifest)")
 	return c
 }
 

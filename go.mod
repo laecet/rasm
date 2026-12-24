@@ -1,4 +1,4 @@
-module github.com/laecet/rasm
+module github.com/laecet/rasm/v2
 
 go 1.26.0
 

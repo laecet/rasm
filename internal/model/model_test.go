@@ -66,7 +66,7 @@ func TestResourcesRejectWhatTheSchemaRejects(t *testing.T) {
 			[]string{"metadata.bogus", "not allowed"}},
 		{"unregistered kind",
 			`components: "cilium-policies": Resources: Certificate: foo: spec: {}`,
-			[]string{`kind "Certificate" has no schema`, "rasm vendor crds", "kinds with a schema: CiliumClusterwideNetworkPolicy"}},
+			[]string{`kind "Certificate" has no schema`, "rasm vendor crds", "the kinds with a schema are: CiliumClusterwideNetworkPolicy"}},
 		// A dynamic key whose expression is incomplete is not a field: iterating
 		// the kind would skip the object and the render would silently lose it.
 		{"incomplete object name",

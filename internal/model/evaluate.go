@@ -115,7 +115,7 @@ func (f *Fleet) evaluateAll(o Options, plans []clusterPlan, dirs []string, tasks
 				pl := plans[t.plan]
 				inst, err := ev.evaluate(pl.key, pl.cl, t.entry)
 				if err != nil {
-					fail(fmt.Errorf("%s/%s: %w", pl.cl.Name, pl.entries[t.entry].Instance, err))
+					fail(&InstanceError{Cluster: pl.cl.Name, Instance: pl.entries[t.entry].Instance, Err: err})
 					continue
 				}
 				if t.key != "" {
@@ -159,6 +159,17 @@ func (ev *evaluator) evaluate(key string, cl Cluster, entryIdx int) (Instance, e
 	}
 	return ev.instantiate(clusterPlan{key: key, cl: cl, cv: cv, entries: entries}, entries[entryIdx])
 }
+
+// InstanceError is the failure of one instance.
+type InstanceError struct {
+	Cluster, Instance string
+	Err               error
+}
+
+func (e *InstanceError) Error() string {
+	return fmt.Sprintf("%s/%s: %v", e.Cluster, e.Instance, e.Err)
+}
+func (e *InstanceError) Unwrap() error { return e.Err }
 
 // Errors is every failure of a run with KeepGoing set, sorted.
 type Errors []error

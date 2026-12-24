@@ -27,9 +27,9 @@ behavior.
 
 ## Checks
 
-Run all of these before calling a change done. Entire, where the source
-lives, runs no CI; the GitHub mirror repeats only the Go checks, after a push,
-and then releases `main` (`.github/workflows/ci.yml`).
+Run all of these before calling a change done. CI on GitHub repeats the Go
+checks, renders the examples on pull requests, looks for known vulnerabilities,
+and releases `main` (`.github/workflows/ci.yml`).
 
 ```
 test -z "$(gofmt -l .)"
@@ -76,5 +76,8 @@ If it touches `.goreleaser.yaml`, also run `goreleaser check` and
   GitHub ships: a breaking change is a major release, `feat:` a minor, anything
   else a patch (`.releaserc.cjs`).
 - The Go module is `github.com/laecet/rasm/v2`: a new major version needs its
-  own suffix, or `go install` does not find it; the git `origin` is Entire
-  (`/et/delirium/rasm`).
+  own suffix, or `go install` does not find it.
+- The main repository is `laecet/rasm` on GitHub.
+- Renovate (`renovate.json`) opens the dependency updates. Helm, Kustomize and
+  CUE come in pull requests of their own: read the example diffs before
+  merging.

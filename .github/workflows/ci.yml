@@ -1,12 +1,13 @@
 name: CI
 
-# Runs on GitHub. The source of truth is Entire, which runs no CI, so the test
-# job is a second check of what AGENTS.md asks to run locally. A push of main
-# that passes it is released.
+# The test job repeats what AGENTS.md asks to run locally. A push of main that
+# passes it is released.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # for vulnerabilities published since the last push
 
 permissions:
   contents: read
@@ -28,6 +29,12 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
+      # Shows what a dependency update changes in rendered output.
+      - if: github.event_name == 'pull_request'
+        run: |
+          for d in fleet chart-sources crd-schema; do
+            (cd "examples/$d" && go run ../../cmd/rasm render --check --diff --no-progress)
+          done
       - uses: goreleaser/goreleaser-action@v7
         with:
           install-only: true
@@ -35,6 +42,20 @@ jobs:
       - run: goreleaser check
       # Cross-compiles every target without publishing anything.
       - run: goreleaser build --snapshot --clean
+
+  # Of its own, and not needed by the release: a vulnerability without a fix
+  # must not block one.
+  vulnerabilities:
+    runs-on: ubuntu-24.04
+    env:
+      # renovate: datasource=go depName=golang.org/x/vuln
+      GOVULNCHECK_VERSION: v1.11.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go run "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION" ./...
 
   # semantic-release picks the version, tags it and publishes the binaries
   # (.releaserc.cjs). Not in forks.

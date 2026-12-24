@@ -34,7 +34,7 @@ skips the question.`,
 				return err
 			}
 			st := ui.NewStyles()
-			out := cmd.OutOrStdout()
+			out := ui.Output(cmd.OutOrStdout())
 			n, pending, err := crd.Refresh(cmd.Context(), root, func(source, skipped string) {
 				fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s: skipped %s\n", source, skipped)
 			})

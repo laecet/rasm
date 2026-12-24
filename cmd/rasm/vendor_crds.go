@@ -110,7 +110,7 @@ func runVendorCRDs(cmd *cobra.Command, o *fleetOptions, check bool) error {
 	}
 	rep.Finish("")
 
-	out := cmd.OutOrStdout()
+	out := ui.Output(cmd.OutOrStdout())
 	changed, lockUpdated, err := v.apply(out, f.ModuleRoot, check, !o.filtered())
 	if err != nil {
 		return err

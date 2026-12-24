@@ -117,7 +117,7 @@ func renderFleet(o *renderOptions, res *report) error {
 		rep.Finish("")
 		// After the live view has ended, so on every return it can print.
 		if disk != nil {
-			warnCacheWrites(func(msg string) { fmt.Fprintln(os.Stderr, rep.Styles().Warn.Render("warning:")+" "+msg) }, disk)
+			warnCacheWrites(func(msg string) { fmt.Fprintln(ui.Output(os.Stderr), rep.Styles().Warn.Render("warning:")+" "+msg) }, disk)
 		}
 	}()
 	f, insts, err := o.load(rep)

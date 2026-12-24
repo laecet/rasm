@@ -145,21 +145,21 @@ func runWatch(o *renderOptions) error {
 	run := func(why string) error {
 		if why != "" {
 			fmt.Fprintln(os.Stderr)
-			fmt.Fprintln(os.Stderr, st.Dim.Render(fmt.Sprintf("── %s · %s", time.Now().Format("15:04:05"), why)))
+			fmt.Fprintln(ui.Output(os.Stderr), st.Dim.Render(fmt.Sprintf("── %s · %s", time.Now().Format("15:04:05"), why)))
 		}
 		err := runRender(o)
 		if errors.Is(err, ui.ErrInterrupted) {
 			return err
 		}
 		if err != nil {
-			fmt.Fprintln(os.Stderr, st.Err.Render("error:"), err)
+			fmt.Fprintln(ui.Output(os.Stderr), st.Err.Render("error:"), err)
 		}
 		return nil
 	}
 	if err := run(""); err != nil {
 		return err
 	}
-	fmt.Fprintln(os.Stderr, st.Dim.Render("watching "+mod+" (Ctrl+C to stop)"))
+	fmt.Fprintln(ui.Output(os.Stderr), st.Dim.Render("watching "+mod+" (Ctrl+C to stop)"))
 
 	// Saves arrive as bursts of events; one render per burst.
 	const settle = 300 * time.Millisecond
@@ -211,7 +211,7 @@ func runWatch(o *renderOptions) error {
 			if !ok {
 				return nil
 			}
-			fmt.Fprintln(os.Stderr, st.Warn.Render("watch:"), err)
+			fmt.Fprintln(ui.Output(os.Stderr), st.Warn.Render("watch:"), err)
 		case <-due:
 			timer = nil
 			names := make([]string, 0, len(changed))

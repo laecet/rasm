@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -13,6 +14,10 @@ import (
 func vendorCmd() *cobra.Command {
 	c := &cobra.Command{Use: "vendor", Short: "Vendor CRD schemas into cue.mod/gen"}
 	c.AddCommand(vendorCRDsCmd())
+	c.AddCommand(&cobra.Command{Use: "crd", Hidden: true, DisableFlagParsing: true,
+		RunE: func(*cobra.Command, []string) error {
+			return errors.New("unknown command `rasm vendor crd`; to vendor one manifest, use `rasm vendor crds -f <file or url>`")
+		}})
 	c.AddCommand(vendorListCmd())
 	c.AddCommand(vendorUpdateCmd())
 	c.AddCommand(vendorPruneCmd())
@@ -21,7 +26,7 @@ func vendorCmd() *cobra.Command {
 
 // reportVendored prints what changed under cue.mod/gen.
 func reportVendored(cmd *cobra.Command, gen string, changed []string) error {
-	out := cmd.OutOrStdout()
+	out := ui.Output(cmd.OutOrStdout())
 	st := ui.NewStyles()
 	if len(changed) == 0 {
 		fmt.Fprintln(out, st.Dim.Render("nothing new under cue.mod/gen; every schema was already vendored at this version"))

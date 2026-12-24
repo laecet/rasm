@@ -36,6 +36,12 @@
       "groupName": "CUE"
     },
     {
+      "description": "Built to work together",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["charm.land/**", "github.com/charmbracelet/**"],
+      "groupName": "terminal interface"
+    },
+    {
       "matchManagers": ["npm", "github-actions", "custom.regex"],
       "groupName": "release tooling",
       "semanticCommitType": "ci"

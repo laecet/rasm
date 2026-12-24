@@ -18,11 +18,12 @@ flowchart LR
     CUE["📐 CUE<br/>clusters · waves · components"] --> EVAL["⚙️ evaluate<br/>one instance per cluster × component"]
     EVAL --> HELM["⎈ Helm charts"]
     EVAL --> KUST["🧩 Kustomize"]
-    EVAL --> RES["📄 CUE resources<br/>checked against CRD schemas"]
+    EVAL --> RES["📄 CUE resources"]
     HELM --> NORM["🧹 one canonical form"]
     KUST --> NORM
     RES --> NORM
-    NORM --> DEPLOY["📁 deploy/&lt;cluster&gt;/…<br/>one file per resource<br/>+ Argo CD Applications"]
+    NORM --> CHECK["🛡️ checked against<br/>Kubernetes and CRD schemas"]
+    CHECK --> DEPLOY["📁 deploy/&lt;cluster&gt;/…<br/>one file per resource<br/>+ Argo CD Applications"]
     DEPLOY --> ARGO["🚀 Argo CD syncs"]
 ```
 
@@ -112,7 +113,9 @@ its release covers them all. To recover from a failed release, re-run the job.
 If it failed after pushing the tag, delete that tag first, or there is nothing
 new to release.
 
-Tags are created on GitHub only: `git fetch --tags` from there to get them.
+Renovate opens a pull request for outdated dependencies every Monday, and for
+known vulnerabilities at once. Merging one is a push of `main`, so it publishes a
+release.
 
 ## 🚀 Use
 

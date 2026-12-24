@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits", "customManagers:githubActionsVersions"],
+  "schedule": ["before 6am on monday"],
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": { "schedule": ["at any time"] },
+  "packageRules": [
+    {
+      "description": "Build with the newest Go patch release",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Indirect, but they read what rasm downloads",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["indirect"],
+      "matchPackageNames": ["golang.org/x/**", "github.com/klauspost/compress", "github.com/containerd/**", "google.golang.org/grpc", "oras.land/**"],
+      "enabled": true
+    },
+    {
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Go dependencies"
+    },
+    {
+      "description": "These can change what rasm renders",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["helm.sh/helm/**", "k8s.io/**", "sigs.k8s.io/**"],
+      "groupName": "Helm and Kustomize"
+    },
+    {
+      "description": "This can change how a fleet evaluates",
+      "matchPackageNames": ["cuelang.org/go"],
+      "groupName": "CUE"
+    },
+    {
+      "matchManagers": ["npm", "github-actions", "custom.regex"],
+      "groupName": "release tooling",
+      "semanticCommitType": "ci"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    name: gcp-eu-dev
+    namespace: argocd
+spec:
+    destination:
+        name: in-cluster
+        namespace: argocd
+    project: default
+    source:
+        path: deploy/gcp/europe-west3/dev/gcp-eu-dev/applications
+        repoURL: https://github.com/example/fleet
+        targetRevision: HEAD
+    syncPolicy:
+        automated:
+            prune: false
+            selfHeal: true

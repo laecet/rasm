@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "3"
+    labels:
+        example.com/layer: app
+    name: podinfo-canary
+    namespace: argocd
+spec:
+    destination:
+        name: in-cluster
+        namespace: podinfo-canary
+    project: default
+    source:
+        directory:
+            recurse: true
+        path: deploy/aws/eu-central-1/dev/aws-eu-dev/components/podinfo-canary
+        repoURL: https://github.com/example/fleet
+        targetRevision: HEAD
+    syncPolicy:
+        automated:
+            prune: false
+            selfHeal: true
+        syncOptions:
+            - ServerSideApply=true
+            - CreateNamespace=true

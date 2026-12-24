@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    labels:
+        example.com/layer: platform
+    name: network-policies
+    namespace: argocd
+spec:
+    destination:
+        name: in-cluster
+        namespace: network-policies
+    project: default
+    source:
+        directory:
+            recurse: true
+        path: deploy/gcp/europe-west3/dev/gcp-eu-dev/components/network-policies
+        repoURL: https://github.com/example/fleet
+        targetRevision: HEAD
+    syncPolicy:
+        automated:
+            prune: false
+            selfHeal: true
+        syncOptions:
+            - ServerSideApply=true
+            - CreateNamespace=true

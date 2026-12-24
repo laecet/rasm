@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    name: aws-eu-dev
+    namespace: argocd
+spec:
+    destination:
+        name: in-cluster
+        namespace: argocd
+    project: default
+    source:
+        path: deploy/aws/eu-central-1/dev/aws-eu-dev/applications
+        repoURL: https://github.com/example/fleet
+        targetRevision: HEAD
+    syncPolicy:
+        automated:
+            prune: false
+            selfHeal: true

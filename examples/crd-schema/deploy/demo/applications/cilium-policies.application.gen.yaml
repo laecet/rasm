@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "0"
+    name: cilium-policies
+    namespace: argocd
+spec:
+    destination:
+        name: in-cluster
+        namespace: kube-system
+    project: default
+    source:
+        directory:
+            recurse: true
+        path: deploy/demo/components/cilium-policies
+        repoURL: https://github.com/example/fleet
+        targetRevision: HEAD
+    syncPolicy:
+        automated:
+            prune: false
+            selfHeal: true
+        syncOptions:
+            - CreateNamespace=true
+            - ServerSideApply=true

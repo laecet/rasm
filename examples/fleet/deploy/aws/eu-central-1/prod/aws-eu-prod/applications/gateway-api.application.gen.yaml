@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "0"
+    labels:
+        example.com/layer: platform
+    name: gateway-api
+    namespace: argocd
+spec:
+    destination:
+        name: in-cluster
+        namespace: gateway-api
+    project: default
+    source:
+        directory:
+            recurse: true
+        path: deploy/aws/eu-central-1/prod/aws-eu-prod/components/gateway-api
+        repoURL: https://github.com/example/fleet
+        targetRevision: HEAD
+    syncPolicy:
+        automated:
+            prune: false
+            selfHeal: true
+        syncOptions:
+            - ServerSideApply=true
+            - CreateNamespace=true

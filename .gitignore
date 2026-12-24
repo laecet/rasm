@@ -1,5 +1,6 @@
 bin/
-deploy/
+/deploy/
+/examples/bench/deploy/
 .DS_Store
 node_modules/
 dist/

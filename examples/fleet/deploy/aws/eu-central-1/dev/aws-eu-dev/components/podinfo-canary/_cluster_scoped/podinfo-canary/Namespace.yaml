@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    example.com/managed-by: rasm
+  name: podinfo-canary

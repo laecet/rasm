@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/laecet/rasm/internal/cache"
+	"github.com/laecet/rasm/v2/internal/cache"
 )
 
 const twoClusters = `package clusters

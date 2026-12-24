@@ -1,7 +1,7 @@
 package fleet
 
 components: {
-	"from-url": {
+	"from-url": #Component & {
 		name:      "from-url"
 		namespace: "demo"
 		charts: [{
@@ -10,7 +10,7 @@ components: {
 			values: {}
 		}]
 	}
-	"from-git": {
+	"from-git": #Component & {
 		name:      "from-git"
 		namespace: "demo"
 		charts: [{
@@ -23,7 +23,7 @@ components: {
 			values: {}
 		}]
 	}
-	"from-path": {
+	"from-path": #Component & {
 		name:      "from-path"
 		namespace: "demo"
 		charts: [{
@@ -45,7 +45,7 @@ components: {
 		}]
 	}
 	// One component drawing on three transports plus a bare manifest.
-	"mixed": {
+	"mixed": #Component & {
 		name:      "mixed"
 		namespace: "demo"
 		charts: [{
@@ -64,11 +64,9 @@ components: {
 			// The commit of the kustomize/v5.8.3 tag: a tag with a slash cannot pin a raw URL.
 			resources: ["https://raw.githubusercontent.com/kubernetes-sigs/kustomize/6e4452f7b136fb9a261afe60830867a875183a71/examples/helloWorld/configMap.yaml"]
 		}]
-		resources: [{
-			apiVersion: "v1"
-			kind:       "ConfigMap"
-			metadata: {name: "bare", namespace: "demo"}
+		Resources: ConfigMap: bare: {
+			metadata: namespace: "demo"
 			data: source: "bare-cue"
-		}]
+		}
 	}
 }

@@ -212,7 +212,7 @@ clusters: {
 
 components: base: #Component & {
 	name:  "base"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "inline"}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "inline"}]
 }
 `,
 	})
@@ -222,8 +222,8 @@ components: base: #Component & {
 	}
 	for _, i := range f.Instances {
 		if i.Instance == "base" {
-			if !strings.Contains(string(i.Resources[0]), `"inline"`) {
-				t.Fatalf("base came from the directory, not the inline declaration: %s", i.Resources[0])
+			if !strings.Contains(string(i.Unchecked[0]), `"inline"`) {
+				t.Fatalf("base came from the directory, not the inline declaration: %s", i.Unchecked[0])
 			}
 			return
 		}
@@ -271,12 +271,45 @@ func TestErrorInAReadFieldFails(t *testing.T) {
 Component: #Component & {
 	name:      "base"
 	namespace: "a" & "b"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "x"}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "x"}]
 }
 `,
 	})
 	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "namespace") {
 		t.Fatalf("a conflict in a field rasm reads must fail: %v", err)
+	}
+}
+
+// A component that does not unify with #Component may still say `resources`;
+// its objects are not dropped in silence.
+func TestAComponentSayingResourcesIsAnError(t *testing.T) {
+	root := writeModule(t, map[string]string{
+		"components/base/base.cue": `package fleet
+
+Component: {
+	name: "base"
+	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "x"}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "y"}]
+}
+`,
+	})
+	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "uncheckedResources") {
+		t.Fatalf("got: %v", err)
+	}
+}
+
+// An object without a kind is an error, not a document to drop.
+func TestAnObjectWithoutAKindIsAnError(t *testing.T) {
+	for body, want := range map[string]string{
+		`Resources: ConfigMap: x: data: a: "b"`:                         "#Component",
+		`uncheckedResources: [{apiVersion: "v1", metadata: name: "x"}]`: "uncheckedResources[0]",
+	} {
+		root := writeModule(t, map[string]string{
+			"components/base/base.cue": "package fleet\n\nComponent: {\n\tname: \"base\"\n\t" + body + "\n}\n",
+		})
+		if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "has no kind") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", body, err)
+		}
 	}
 }
 

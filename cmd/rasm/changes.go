@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/laecet/rasm/internal/emit"
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/emit"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 // changes is what a render did -- or, in check mode, would do -- to

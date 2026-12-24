@@ -7,7 +7,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func TestApplicationMergesOverrides(t *testing.T) {
@@ -99,9 +99,6 @@ func TestGroupedApplicationLivesUnderItsGroup(t *testing.T) {
 	}
 	if p := ApplicationPath("aws/c1", inst.Slug()); p != "deploy/aws/c1/applications/tenants/test.application.gen.yaml" {
 		t.Errorf("ApplicationPath = %s", p)
-	}
-	if p := ComponentPath("aws/c1", inst.Slug()); p != "deploy/aws/c1/components/tenants/test/test.gen.yaml" {
-		t.Errorf("ComponentPath = %s", p)
 	}
 }
 

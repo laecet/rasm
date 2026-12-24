@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laecet/rasm/skills"
+	"github.com/laecet/rasm/v2/skills"
 )
 
 // --skill prints the embedded skill as is; a mistyped command stays an error

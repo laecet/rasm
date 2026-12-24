@@ -11,8 +11,8 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/crd"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/crd"
 )
 
 //go:embed schema.cue
@@ -94,7 +94,8 @@ type Fleet struct {
 	ev *evaluator
 }
 
-// RegisteredKinds lists the kinds the entry package's #Resources accepts.
+// RegisteredKinds lists the kinds the entry package's #Resources accepts
+// besides Kubernetes' own.
 func (f *Fleet) RegisteredKinds() []string { return f.registered }
 
 // Options tune Load. The zero value evaluates on two workers with no cache

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laecet/rasm/internal/crd"
+	"github.com/laecet/rasm/v2/internal/crd"
 )
 
 func updateCRD(kind string) string {

@@ -14,11 +14,10 @@ rasm render
 | `config/` | shared packages components import (`labels`, `netpol`) |
 | `components/<name>/` | one package per component; `podinfo/` is two files contributing to one `Component` |
 | `schema.cue` | fleet-wide additions to rasm's `#Component`: namespace declaration, the Application's label and sync options |
-| `resources.cue` | hand-written schemas for two core kinds; rasm registers the vendored CRD itself |
 | `platform.cue` | maps `clusters.All` onto rasm clusters and asks for each cluster's root Application |
-| `cue.mod/gen/` | the CiliumClusterwideNetworkPolicy schema, from `rasm vendor crd` |
+| `cue.mod/gen/` | the CiliumClusterwideNetworkPolicy schema, from `rasm vendor crds -f` |
 
-`schema.cue`, `resources.cue` and `platform.cue` are `package fleet` at the
+`schema.cue` and `platform.cue` are `package fleet` at the
 module root; so is every `components/<name>/`, which is what lets CUE merge
 the root files into each of them.
 

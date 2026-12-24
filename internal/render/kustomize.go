@@ -16,8 +16,8 @@ import (
 	"sigs.k8s.io/kustomize/kyaml/filesys"
 	"sigs.k8s.io/yaml"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func kustomizeKey(k json.RawMessage) string {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func touch(t *testing.T, root, rel string) {

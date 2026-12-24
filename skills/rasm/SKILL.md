@@ -14,16 +14,22 @@ hand, change the CUE and render.
 Run every command from the module root (the directory holding `cue.mod/`).
 `rasm --help` and `rasm <command> --help` are authoritative for flags.
 
+In an empty directory, `rasm init` writes a small fleet to start from.
+
 ## Workflow for any change
 
 1. Edit the CUE (`clusters`, `components`, or a package under `components/`).
 2. `rasm render`, or `rasm render --cluster <name>` while iterating.
 3. Read the summary: `changed:` lists what `git status deploy/` will show.
    `--diff` prints each changed file's diff; `--changes` lists every path.
-4. Before finishing, run `rasm render --check --diff` for the whole fleet.
+   `--json` prints it all as one JSON document, errors with their file, line
+   and field: prefer it when you parse the result.
+4. Fix the problems it reports in rendered objects. One in `Resources` fails
+   the render; one from a chart is a warning, usually a wrong value.
+5. Before finishing, run `rasm render --check --diff` for the whole fleet.
    It writes nothing and exits 1 if `deploy/` is out of date. If the change
    touched charts, kustomizations or CRDs, also run `rasm vendor crds --check`.
-5. Commit the CUE and the regenerated `deploy/` (and `cue.mod/gen/`) together.
+6. Commit the CUE and the regenerated `deploy/` (and `cue.mod/gen/`) together.
 
 Use `--no-progress` when output is not a terminal; it is automatic when
 stderr is piped.
@@ -59,8 +65,10 @@ components: podinfo: #Component & {
 - The namespace defaults to the instance name. `defaultNamespace` on the
   component or `namespace` on the wave entry overrides it; read `namespace`
   in charts and resources.
-- `charts`, `kustomizations` and `resources` are lists; a component may use
+- `charts`, `kustomizations` and `uncheckedResources` are lists; a component may use
   any mix. `application: {...}` is merged over the generated Application.
+- `repoURL` on the cluster is where Argo CD reads `deploy/` from. Without Argo
+  CD, set `applications: false` instead.
 - Large fleets keep each component in `components/<name>/` as its own package.
 
 ## Charts and kustomizations
@@ -68,20 +76,24 @@ components: podinfo: #Component & {
 - Chart sources: `repo` + `version`, an `oci://` repo, a `url` to a .tgz,
   `git` with a pinned `ref`, or a module-relative `path`. Pin versions, tags
   or commits: a branch ref is cached indefinitely and rasm warns.
-- `values` are not type-checked by rasm. A chart that ships
+- `values` are not type-checked by rasm; what the chart renders from them is. A chart that ships
   `values.schema.json` is validated by Helm at render time.
 - Remote kustomize resources must pin a tag or commit (`?ref=v1.2.3`, or a
   commit in a raw URL).
 
 ## Typed resources and CRD schemas
 
-- `resources: [...]` is a plain list of objects, unchecked.
-- `Resources: <Kind>: <name>: {...}` is checked: each object is unified with
-  the vendored schema for its kind, and a kind with no schema is an error.
+- `Resources: <Kind>: <name>: {...}` is checked, and any problem fails the
+  render. Kubernetes' own kinds are built in, at the cluster's
+  `kubernetesVersion`; a custom kind needs its schema vendored.
+- `uncheckedResources: [...]` is a plain list of whole objects nothing checks.
+  Use it only for what `Resources` cannot hold.
+- What charts and kustomizations render is checked too: `checkOutput` on the
+  component is `"warn"` (default), `"error"` or `"off"`.
 - `rasm vendor crds` vendors the CRDs every chart and kustomization ships,
   plus manifests listed under a component's `crds`, into `cue.mod/gen/`, and
   records them in `cue.mod/gen/crds.lock.json`. Rerun it after a chart bump.
-- `rasm vendor crd -f <file|url>` vendors one manifest by hand.
+- `rasm vendor crds -f <file|url>` vendors one manifest that no component ships.
 - `rasm vendor list|update|prune` inspect, refresh and clean up; `update` and
   `prune` ask before changing files unless given `--yes`.
 - Never edit `cue.mod/gen/` or the lock by hand.
@@ -117,6 +129,9 @@ unless `application: spec: syncPolicy: automated: prune: true` is set.
 
 - A CUE error names the field path (`...spec.port: conflicting values "80"
   and int`): fix the CUE at that path.
+- `unknown field; did you mean ...`, `required field is missing`, `must be a
+  string, not an integer`: a rendered object does not fit its kind. The
+  message names the source, the object and the field.
 - `rasm render --check` exiting 1 means `deploy/` is stale: render and commit.
 - Two Applications with one name: set a distinct `instance`, or `group`, or
   `application: metadata: name:`.

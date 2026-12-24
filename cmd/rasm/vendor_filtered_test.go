@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/laecet/rasm/internal/crd"
+	"github.com/laecet/rasm/v2/internal/crd"
 )
 
 // A run over part of the fleet agrees with a whole-fleet run about a CRD two
@@ -91,7 +91,7 @@ components: k: {
 	if out, err := run(); err != nil {
 		t.Fatalf("vendor crds: %v\n%s", err, out)
 	}
-	// As an earlier rasm left it: no marks, the old version.
+	// A lock with no marks, at version 1.
 	lock, err := crd.ReadLock(root)
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +313,7 @@ clusters: "c": {
 
 components: k: {
 	name: "k", namespace: "k"
-	resources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "k"}]
+	uncheckedResources: [{apiVersion: "v1", kind: "ConfigMap", metadata: name: "k"}]
 }
 `,
 	})

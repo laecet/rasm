@@ -10,10 +10,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/laecet/rasm/internal/emit"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/render"
-	"github.com/laecet/rasm/internal/ui"
+	"github.com/laecet/rasm/v2/internal/emit"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/render"
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 // refKind is what a path under deploy/ is.
@@ -24,7 +24,6 @@ const (
 	refGroupApplication refKind = "group-application"
 	refApplication      refKind = "application"
 	refDirectory        refKind = "directory"
-	refBundle           refKind = "bundle"
 	refKustomization    refKind = "kustomization"
 	refResource         refKind = "resource"
 )
@@ -33,7 +32,6 @@ const (
 var what = map[refKind]string{
 	refApplication:   "the instance's Argo CD Application, generated from the cluster and `application` on the component",
 	refDirectory:     "the instance's manifests, one file per resource",
-	refBundle:        "all of the instance's manifests in one file (manifestLayout: single)",
 	refKustomization: "lists the instance's manifests so Argo CD reads them as a Kustomize app (applicationSource: kustomize)",
 }
 
@@ -82,12 +80,10 @@ func locate(rel string, insts []model.Instance) (deployRef, error) {
 		base, slug := inst.OutputBase(), inst.Slug()
 		dir := filepath.ToSlash(emit.ComponentDir(base, slug))
 		switch {
-		case is(emit.ApplicationPath(base, slug)):
+		case best.WritesApplications() && is(emit.ApplicationPath(base, slug)):
 			ref.kind = refApplication
 		case rel == dir:
 			ref.kind = refDirectory
-		case is(emit.ComponentPath(base, slug)):
-			ref.kind = refBundle
 		case is(emit.KustomizationPath(base, slug)):
 			ref.kind = refKustomization
 		case strings.HasPrefix(rel, dir+"/"):
@@ -220,6 +216,9 @@ func instanceRows(moduleRoot string, inst model.Instance) []ui.Row {
 	if n := len(inst.Resources); n > 0 {
 		rows = append(rows, ui.Row{Key: "resources", Value: fmt.Sprintf("%d declared under Resources in CUE", n)})
 	}
+	if n := len(inst.Unchecked); n > 0 {
+		rows = append(rows, ui.Row{Key: "unchecked", Value: fmt.Sprintf("%d declared under uncheckedResources in CUE", n)})
+	}
 	return rows
 }
 
@@ -272,7 +271,7 @@ func describeChart(c model.Chart) string {
 // which produced the resource at resPath within the component directory.
 func sourceOf(r *render.Renderer, inst model.Instance, resPath string) (string, error) {
 	// A custom kind's scope may come from another source's CRD: read them all.
-	all, err := renderDocs(r, inst)
+	all, err := renderDocs(r, nil, inst)
 	if err != nil {
 		return "", err
 	}
@@ -306,14 +305,20 @@ func sourceOf(r *render.Renderer, inst model.Instance, resPath string) (string, 
 	if err != nil || found != "" {
 		return found, err
 	}
-	bare := inst
-	bare.Charts, bare.Kustomizations = nil, nil
-	docs, err := emit.Docs(bare, nil)
-	if err != nil {
-		return "", err
-	}
-	if ok, _ := match(string(emit.Single(docs))); ok {
-		return "declared under Resources in CUE", nil
+	for _, declared := range []struct {
+		field string
+		inst  model.Instance
+	}{
+		{"Resources", model.Instance{Resources: inst.Resources}},
+		{"uncheckedResources", model.Instance{Unchecked: inst.Unchecked}},
+	} {
+		docs, err := emit.Docs(declared.inst, nil)
+		if err != nil {
+			return "", err
+		}
+		if ok, _ := match(string(emit.Single(docs))); ok {
+			return "declared under " + declared.field + " in CUE", nil
+		}
 	}
 	return "no source produces this file now (stale? `rasm render` would remove it)", nil
 }

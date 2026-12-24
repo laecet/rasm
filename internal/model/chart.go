@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/laecet/rasm/internal/safepath"
+	"github.com/laecet/rasm/v2/internal/safepath"
 )
 
 type ChartGit struct {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -17,7 +18,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/laecet/rasm/internal/atomicfile"
+	"github.com/laecet/rasm/v2/internal/atomicfile"
 )
 
 // LockFile records, for every package rasm generated under cue.mod/gen, where
@@ -67,7 +68,7 @@ type Entry struct {
 	Group string `json:"group,omitempty"`
 	Scope string `json:"scope,omitempty"`
 	// Fleet marks a package `rasm vendor crds` vendored; without it, a URL or
-	// path source was vendored by hand, or by a rasm that did not record this.
+	// path source was vendored by hand.
 	Fleet bool `json:"fleet,omitempty"`
 	// Also lists the other sources of the fleet that ship the same CRD, as the
 	// last run that covered them found; a run over part of the fleet reads it.
@@ -283,4 +284,16 @@ func Drop(moduleRoot string, paths []string) error {
 		return err
 	}
 	return lock.Write(moduleRoot)
+}
+
+// Package is the import path of the package recorded for a kind at a version,
+// or "".
+func (l Lock) Package(group, version, kind string) string {
+	var found string
+	for p, e := range l.Schemas {
+		if e.Group == group && path.Base(p) == version && slices.Contains(e.Kinds, kind) && (found == "" || p < found) {
+			found = p
+		}
+	}
+	return found
 }

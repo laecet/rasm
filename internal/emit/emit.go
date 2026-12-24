@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	yamlv3 "gopkg.in/yaml.v3"
 	"sigs.k8s.io/yaml"
 
-	"github.com/laecet/rasm/internal/atomicfile"
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/atomicfile"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 // Paths are keyed by instance, not component: one component may be deployed
@@ -21,10 +22,6 @@ import (
 // path under components/: group/instance when grouped (model.Instance.Slug).
 func ComponentDir(base, slug string) string {
 	return filepath.Join("deploy", base, "components", slug)
-}
-
-func ComponentPath(base, slug string) string {
-	return filepath.Join(ComponentDir(base, slug), filepath.Base(slug)+".gen.yaml")
 }
 
 // KustomizationPath is where an instance with applicationSource "kustomize"
@@ -116,7 +113,7 @@ func Docs(inst model.Instance, rendered []string) ([]Doc, error) {
 		}
 		docs = append(docs, ds...)
 	}
-	for _, r := range inst.Resources {
+	for _, r := range slices.Concat(inst.Unchecked, inst.Resources) {
 		y, err := yaml.JSONToYAML(r)
 		if err != nil {
 			return nil, fmt.Errorf("resource: %w", err)
@@ -324,6 +321,8 @@ func revisionAndProject(cl model.Cluster) (rev, project string) {
 	return rev, project
 }
 
+// Application renders an instance's Application; recurse has Argo CD read the
+// directory tree, which a Kustomize source does not take.
 func Application(inst model.Instance, recurse bool) ([]byte, error) {
 	rev, project := revisionAndProject(inst.Cluster)
 	source := map[string]any{

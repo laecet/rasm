@@ -8,9 +8,9 @@ import (
 	"github.com/spf13/cobra"
 	yaml "gopkg.in/yaml.v3"
 
-	"github.com/laecet/rasm/internal/emit"
-	"github.com/laecet/rasm/internal/model"
-	"github.com/laecet/rasm/internal/ui"
+	"github.com/laecet/rasm/v2/internal/emit"
+	"github.com/laecet/rasm/v2/internal/model"
+	"github.com/laecet/rasm/v2/internal/ui"
 )
 
 func showCmd() *cobra.Command {
@@ -66,11 +66,12 @@ expected. On a terminal with no selection it asks which instance.`,
 				return nil
 			}
 			rep.Stage("rendering", perCluster(insts))
-			r, _ := o.newRenderer(f.ModuleRoot, rep)
+			r, disk := o.newRenderer(f.ModuleRoot, rep)
+			checks := newOutputChecker(f.ModuleRoot, disk)
 			var streams [][]byte
 			for _, inst := range insts {
 				rep.Working(inst.Cluster.Name, inst.Slug())
-				docs, err := renderDocs(r, inst)
+				docs, err := renderDocs(r, checks, inst)
 				if err != nil {
 					return err
 				}
@@ -78,6 +79,7 @@ expected. On a terminal with no selection it asks which instance.`,
 				rep.Done(inst.Cluster.Name, inst.Slug())
 			}
 			rep.Finish("")
+			checks.print(os.Stderr, rep.Styles())
 			for n, s := range streams {
 				if len(s) == 0 {
 					continue
@@ -106,19 +108,18 @@ type shownInstance struct {
 	Package        string           `yaml:"package"`
 	Wave           int              `yaml:"wave"`
 	Namespace      string           `yaml:"namespace"`
-	ManifestLayout string           `yaml:"manifestLayout,omitempty"`
 	Source         string           `yaml:"applicationSource,omitempty"`
 	Charts         []map[string]any `yaml:"charts,omitempty"`
 	Kustomizations []any            `yaml:"kustomizations,omitempty"`
 	Resources      []any            `yaml:"resources,omitempty"`
+	Unchecked      []any            `yaml:"uncheckedResources,omitempty"`
 	Application    any              `yaml:"application,omitempty"`
 }
 
 func evaluated(inst model.Instance) shownInstance {
 	s := shownInstance{
 		Cluster: inst.Cluster.Name, Instance: inst.Instance, Group: inst.Group, Component: inst.Component, Package: inst.Path,
-		Wave: inst.SyncWave, Namespace: inst.Namespace, ManifestLayout: inst.ManifestLayout,
-		Source: inst.ApplicationSource,
+		Wave: inst.SyncWave, Namespace: inst.Namespace, Source: inst.ApplicationSource,
 	}
 	for _, c := range inst.Charts {
 		m := map[string]any{"name": c.Name, "release": c.Release, "namespace": c.Namespace}
@@ -146,6 +147,9 @@ func evaluated(inst model.Instance) shownInstance {
 	}
 	for _, r := range inst.Resources {
 		s.Resources = append(s.Resources, fromJSON(r))
+	}
+	for _, r := range inst.Unchecked {
+		s.Unchecked = append(s.Unchecked, fromJSON(r))
 	}
 	if len(inst.Application) > 0 {
 		s.Application = fromJSON(inst.Application)

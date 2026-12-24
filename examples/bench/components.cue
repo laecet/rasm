@@ -52,7 +52,7 @@ components: {
 			}
 		}}]
 
-		resources: [
+		uncheckedResources: [
 			{
 				apiVersion: "cilium.io/v2"
 				kind:       "CiliumClusterwideNetworkPolicy"
@@ -112,7 +112,7 @@ components: {
 		name:      "external-secrets"
 		namespace: "external-secrets"
 		charts: [{name: "external-secrets", version: "2.10.0", repo: "https://charts.external-secrets.io", values: {}}]
-		resources: [{
+		uncheckedResources: [{
 			apiVersion: "external-secrets.io/v1"
 			kind:       "ClusterSecretStore"
 			metadata: {

@@ -156,7 +156,7 @@ once per cluster; the instance names the output directory and the
 Application.
 
 Emission order is fixed and documented: charts in declared order, then
-kustomizations in declared order, then `resources`, then `Resources` sorted by
+kustomizations in declared order, then `uncheckedResources`, then `Resources` sorted by
 kind and name. The first three are CUE lists walked as Go slices; the registry
 is a map, so it is sorted explicitly. Either way map iteration cannot reach the
 output and runs are byte-stable regardless of concurrency.
@@ -166,8 +166,8 @@ independent: changing one chart's values re-renders that chart and serves the
 other from cache.
 
 A component may carry any combination of `charts` (each with its own source,
-values, release and namespace), `kustomizations` and `resources`. All are
-emitted into one component file.
+values, release and namespace), `kustomizations`, `Resources` and
+`uncheckedResources`.
 
 Waves stay positional: index in `waves` becomes the sync-wave annotation. The
 order is the one written in the cluster, so it can be read without resolving a
@@ -184,14 +184,41 @@ each new CRD kind an edit to a long list, so registering costs nothing.
 into rasm from a pinned timoni release so nothing has to be installed and the
 output is what timoni's own users get. At load time rasm overlays a generated
 registry into every package: every object schema found by loading the
-packages under `cue.mod/gen` (CRD imports, and `cue get go` packages for the
-core kinds), each group's newest version the default, less the kinds the
+packages under `cue.mod/gen` (CRD imports, and `cue get go` packages), and Kubernetes' own kinds in the
+groups those do not cover, each group's newest version the default, less the kinds the
 package registers by hand. The registry is never a file: it is the embedded
 `#Resources`, which the fleet package extends with one optional field per
 kind. An unregistered kind is a hard error, but it is rasm's error -- it names
 the kind, the command to run and the line to add -- not CUE's "field not
-allowed" pointing at the pattern constraint. The positional `resources` list
-stays for objects nothing has a schema for, and is documented as unvalidated.
+allowed" pointing at the pattern constraint. `uncheckedResources`
+takes the objects nothing has a schema for; its name says what it costs.
+
+### Checking what was rendered
+
+CUE sees only what is written in CUE, and a chart's output is most of what a
+fleet deploys. So the check runs on the rendered objects, whatever produced
+them, in `internal/schema`: field names, types, required fields and enums.
+
+- **Kubernetes' own kinds** are bundled, cut down from the OpenAPI document
+  each release publishes: seven minor versions take 26 KB, since most
+  definitions do not change between them. `scripts/kubeschemas` writes the
+  file. Each cluster is checked against its own version, which one CUE
+  registry per package could not do, so in CUE these kinds are open and only
+  their `apiVersion` and `kind` are set.
+- **Custom kinds** use the CRD in the same source's output, else the vendored
+  CUE, read as syntax. For a CRD with `oneOf` or `anyOf` the generator emits
+  `matchN(...) & {...}`, which CUE treats as open, so CUE lets a misspelt
+  field through; the struct still names every field, so the check does not.
+- **A release rasm does not bundle** is checked against the nearest, and
+  problems with built-in kinds are then only warnings: a newer field must not
+  block a cluster that has it.
+- **CRDs from charts are not checked** themselves. They are large and
+  generated.
+
+A problem in a chart is a warning by default, since its author has to fix it,
+and an error in `Resources`, which the fleet's author wrote. The switch is
+`checkOutput` on the component rather than a flag, so that a render means the
+same on every machine. Messages never quote a value, which may be a Secret's.
 
 ### One kind of component
 
@@ -257,12 +284,9 @@ and `project`: declared once in CUE, overridable per cluster.
 - A standalone kustomization's overlays and patches are untested; only
   `resources` is exercised there. A chart's `kustomize` is tested with inline
   and file patches and a transformer.
-- Core Kubernetes kinds (`ConfigMap`, `Deployment`, ...) have no vendoring
-  subcommand. The fleets generate those with `cue get go k8s.io/api/...`,
-  which needs a Go module that depends on `k8s.io/api`; copying their
-  `cue.mod/gen/k8s.io` works and registers the same way as a CRD.
-- Schema validation covers `Resources` only. Helm and Kustomize output, and the
-  positional `resources` list, are emitted as rendered.
+- The output check reads structure only: not patterns, ranges, or a CRD's CEL
+  rules. A custom kind whose CRD is neither beside it nor in the lock is not
+  checked, and is named under `checked:`.
 - Chart pulling is untested against private registries requiring authentication.
 
 ## Configuration lives in CUE, not in flags
@@ -290,8 +314,10 @@ clusters: [NAME=string]: {
 }
 ```
 
-`repoURL` is required. A cluster without one fails the render naming the cluster,
-rather than emitting an Application that ArgoCD cannot resolve.
+`repoURL` is required unless the cluster says `applications: false`. A cluster
+with neither fails the render naming the cluster, rather than emitting an
+Application that Argo CD cannot resolve, or leaving the Applications out and
+pruning those already there.
 
 ## Output paths
 
@@ -317,7 +343,7 @@ produce errors naming the offending cluster.
 
 ## One file per resource
 
-Rendered objects are written one per file by default:
+Rendered objects are written one per file:
 
     components/<instance>/<namespace|_cluster_scoped>/<name>/<Kind>[.<group>].yaml
 
@@ -429,18 +455,14 @@ to a platform component called `amplify`. What stays unique per cluster is the
 Argo CD Application name, which rasm checks after evaluation, since a component
 may override it through `application`.
 
-### Switching from single to split
 
-Switching a tree from single to split must delete the `<component>.gen.yaml`
-files. Left in place alongside the split files, ArgoCD would apply every
-resource twice.
 
 ## CRD vendoring
 
 `rasm vendor crds` is the fleet's command: it renders every chart and
 kustomization, extracts the CustomResourceDefinitions, adds the manifests
 components list under `crds`, and generates one CUE package per kind and
-version under `cue.mod/gen`. `rasm vendor crd -f` vendors one manifest by
+version under `cue.mod/gen`. `rasm vendor crds -f` vendors one manifest by
 hand; `rasm vendor update` re-fetches the URL and path sources. The three
 share the generator and the lock, and the rules below keep them from undoing
 each other.
@@ -483,7 +505,7 @@ outside the run cannot be judged and is left alone.
 Two sources shipping the same CRD would rewrite each other's header on every
 run, so each CRD is vendored from one source and dropped from the others:
 
-1. A CRD vendored by hand with `rasm vendor crd` stays with its manifest for
+1. A CRD vendored by hand with `rasm vendor crds -f` stays with its manifest for
    as long as its generated file exists. The fleet does not name that
    source, so nothing else can say it is meant to stay; the lock tells such
    a package by its missing `fleet` mark. A lock written before there were
@@ -522,7 +544,7 @@ rendering reads, see "Namespaces"), a hash of the CRD manifest it was
 generated from, the generator, the date, and two fields that exist for runs
 over part of the fleet:
 
-- `fleet` marks a package `rasm vendor crds` vendored. `rasm vendor crd`
+- `fleet` marks a package `rasm vendor crds` vendored. `rasm vendor crds -f`
   clears it, and `also` with it: what is vendored by hand is not the fleet's
   to remove. Taking a fleet package by hand also clears `fleetSources`, below,
   since what the fleet knew of that CRD's shippers is gone with it. `rasm
@@ -552,17 +574,13 @@ only for the marked packages of the sources it ran, and not for one that a
 source outside the run also ships, since a whole-fleet run would vendor it
 from there. It removes nothing unless `fleetSources` names the fleet as it is
 now, since otherwise the `also` lists are not known to be complete, nor an
-unmarked package: an earlier rasm recorded a kustomization over several
-resources under its first resource alone, so such a label does not say which
-source it belongs to.
+unmarked package, whose label does not say which source it belongs to.
 
 A missing lock, or one without a version, is version 1 without `fleetSources`:
 only a whole-fleet run may say that every shipper is recorded, and a run
-over part of the fleet or `rasm vendor crd` may well be the first writer. A
-lock written by an earlier rasm has neither marks nor `also`, so `--check`
-fails on it once and a whole-fleet run brings it up to date without touching
-a schema. The same happens after a chart, kustomization or `crds` URL is
-added to or removed from the fleet: the whole-fleet check asks for one run,
+over part of the fleet or `rasm vendor crds -f` may well be the first writer.
+After a chart, kustomization or `crds` URL is
+added to or removed from the fleet, the whole-fleet check asks for one run,
 which also vendors whatever the new source ships.
 
 Generating is skipped for a CRD whose packages are already on disk from the

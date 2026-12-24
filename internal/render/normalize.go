@@ -6,7 +6,7 @@ import (
 	"sigs.k8s.io/kustomize/api/krusty"
 	"sigs.k8s.io/kustomize/kyaml/filesys"
 
-	"github.com/laecet/rasm/internal/cache"
+	"github.com/laecet/rasm/v2/internal/cache"
 )
 
 // Normalize runs a component's combined output -- every chart, every

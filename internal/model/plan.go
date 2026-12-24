@@ -9,8 +9,8 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/safepath"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/safepath"
 )
 
 // waveEntry is one #WaveComponent as a cluster's waves declare it.
@@ -131,17 +131,11 @@ func (f *Fleet) plan() ([]clusterPlan, []string, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := validateRepoURL(cl.Name, cl.RepoURL); err != nil {
+		if err := validateApplications(cl); err != nil {
 			return nil, nil, err
 		}
 		if err := validateKubernetesVersion(cl.Name, cl.KubernetesVersion); err != nil {
 			return nil, nil, err
-		}
-		if cl.ManifestLayout == "" {
-			cl.ManifestLayout = "split"
-		}
-		if cl.ManifestLayout != "split" && cl.ManifestLayout != "single" {
-			return nil, nil, fmt.Errorf("cluster %q: `manifestLayout` %q must be \"split\" or \"single\"", cl.Name, cl.ManifestLayout)
 		}
 		if prev, dup := seenPath[clean]; dup {
 			return nil, nil, fmt.Errorf("clusters %q and %q both resolve to deploy/%s; each cluster needs a distinct `path`", prev, cl.Name, clean)

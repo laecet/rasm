@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/laecet/rasm/internal/cache"
-	"github.com/laecet/rasm/internal/model"
+	"github.com/laecet/rasm/v2/internal/cache"
+	"github.com/laecet/rasm/v2/internal/model"
 )
 
 func writeChart(t *testing.T, dir, data string) {

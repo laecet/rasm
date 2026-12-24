@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/laecet/rasm/internal/cache"
+	"github.com/laecet/rasm/v2/internal/cache"
 )
 
 type Renderer struct {
